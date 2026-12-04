@@ -100,7 +100,11 @@ func (r *nodeResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A node in a GNS3 project, created from a template (`template_id`) or directly " +
 			"from an emulator type (`node_type` with `compute_id` and `properties`). Exactly one of `template_id` " +
-			"and `node_type` must be set. The node's ports are read back after create so `gns3_link` can reference them.",
+			"and `node_type` must be set. The node's ports are read back after create so `gns3_link` can reference them.\n\n" +
+			"`gns3_node` is the generic node resource and mirrors GNS3's own API (one node endpoint, a node type, " +
+			"a free-form properties object), so every node type works, including ones with no dedicated schema. " +
+			"The cost is that `properties` is JSON and a wrong key is only rejected by the server at apply. " +
+			"Typed per-type resources are planned, and `gns3_node` stays as the catch-all when they arrive.",
 		Attributes: map[string]schema.Attribute{
 			"project_id": schema.StringAttribute{
 				Required:            true,

@@ -1,3 +1,4 @@
+#Requires -Version 7
 [CmdletBinding()]
 Param(
     # Gns3Install: the GNS3 release to install, x.y.z or 'latest'.
