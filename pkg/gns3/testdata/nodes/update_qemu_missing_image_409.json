@@ -1,0 +1,24 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeid.html",
+  "_notes": "The docs sample shows no ethernet_switch, cloud, qemu or nat node and describe properties as a free-form object; the keys, defaults and checks in this fixture are what the server does (docs/api-drift.md, Typed node resources). The project and node IDs are from a throwaway probe project.",
+  "request": {
+    "method": "PUT",
+    "path": "/v2/projects/739b8bc6-d39e-44ff-9d23-552e983c4a2b/nodes/cbeb2d48-875a-487f-8227-5a136347f83b",
+    "body": {
+      "name": "Q2b",
+      "node_type": "qemu",
+      "properties": {
+        "hda_disk_image": "x.qcow2"
+      },
+      "compute_id": "local"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "message": "The image x.qcow2 is missing",
+      "status": 409
+    }
+  }
+}

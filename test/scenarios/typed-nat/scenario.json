@@ -1,0 +1,6 @@
+{
+  "name": "typed-nat",
+  "description": "A gns3_nat node linked to a gns3_ethernet_switch. Needs a compute that can create a NAT node.",
+  "requires": ["server", "nat"],
+  "minVersion": "0.4.0"
+}

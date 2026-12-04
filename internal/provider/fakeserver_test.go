@@ -54,6 +54,10 @@ type fakeGNS3 struct {
 	// 403 "The project is not opened" (docs/api-drift.md, "Closed projects").
 	closedAs404 bool
 	openCalls   map[string]int // project_id -> POST .../open calls
+
+	// natMissing makes creating a nat node fail as it does on a server without
+	// the vmnet8 interface (the 2.2.61 probe host: docs/api-drift.md, "Typed node resources").
+	natMissing bool
 }
 
 // fakeTemplates are the built-ins. 2.2.61 keeps a built-in's type-specific
@@ -588,7 +592,12 @@ func (f *fakeGNS3) createNode(w http.ResponseWriter, r *http.Request, p map[stri
 			n[k] = v
 		}
 	}
+	if p := f.typedPre(n, body, true); p != nil {
+		fail(w, p.status, "%s", p.msg)
+		return
+	}
 	mergeProperties(n, body)
+	f.typedPost(n, "")
 	// 2.2.61 writes a VPCS startup_script given at create to startup.vpc.
 	if s, ok := n["properties"].(map[string]any)["startup_script"].(string); ok && nodeType == "vpcs" {
 		f.writeFile(n["node_id"].(string), "startup.vpc", s)
@@ -713,12 +722,18 @@ func (f *fakeGNS3) updateNode(w http.ResponseWriter, r *http.Request, n map[stri
 			}
 		}
 	}
+	consoleTypeBefore := n["console_type"]
+	if p := f.typedPre(n, body, false); p != nil {
+		fail(w, p.status, "%s", p.msg)
+		return
+	}
 	for _, k := range []string{"name", "x", "y", "z", "symbol", "console_type"} {
 		if v, ok := body[k]; ok {
 			n[k] = v
 		}
 	}
 	mergeProperties(n, body)
+	f.typedPost(n, consoleTypeBefore)
 	reply(w, 200, n)
 }
 
@@ -1059,3 +1074,11 @@ var (
 	elfMagic    = []byte{0x7f, 'E', 'L', 'F'}
 	dynamipsELF = []byte{0x7f, 'E', 'L', 'F', 1, 2, 1}
 )
+
+// setNATMissing makes creating a nat node fail the way a server without the
+// vmnet8 interface does.
+func (f *fakeGNS3) setNATMissing(v bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.natMissing = v
+}

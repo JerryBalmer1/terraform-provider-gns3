@@ -228,6 +228,10 @@ func (p *gns3Provider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewProjectResource,
 		NewNodeResource,
+		NewEthernetSwitchResource,
+		NewNatResource,
+		NewCloudResource,
+		NewQemuResource,
 		NewLinkResource,
 		NewImageResource,
 		NewTemplateResource,

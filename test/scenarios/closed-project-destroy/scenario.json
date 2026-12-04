@@ -1,0 +1,6 @@
+{
+  "name": "closed-project-destroy",
+  "description": "A project with auto_start = true and one VPCS node, closed behind Terraform's back: destroy is refused (the provider never opens an auto_start project) until auto_start = false is applied with -target.",
+  "requires": ["server"],
+  "minVersion": "0.4.0"
+}

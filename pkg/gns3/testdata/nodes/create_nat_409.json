@@ -1,0 +1,21 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodes.html",
+  "_notes": "The docs sample shows no ethernet_switch, cloud, qemu or nat node and describe properties as a free-form object; the keys, defaults and checks in this fixture are what the server does (docs/api-drift.md, Typed node resources). The project and node IDs are from a throwaway probe project.",
+  "request": {
+    "method": "POST",
+    "path": "/v2/projects/98a83f39-a567-409b-8353-1e88272c9a7c/nodes",
+    "body": {
+      "compute_id": "local",
+      "name": "NAT1",
+      "node_type": "nat"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "message": "NAT interface vmnet8 is missing. You need to install VMware or use the NAT node on GNS3 VM",
+      "status": 409
+    }
+  }
+}

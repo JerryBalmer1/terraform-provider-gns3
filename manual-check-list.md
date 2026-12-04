@@ -39,7 +39,7 @@ $s = (& $tf providers schema -json | ConvertFrom-Json).provider_schemas.'registr
 Pop-Location; Remove-Item -Recurse -Force $d
 ```
 
-Expect: `0.3.1` (not yet seen: needs a build of 0.3.1), then `resources:      gns3_image, gns3_link, gns3_node, gns3_project, gns3_template`, `data sources:   gns3_compute, gns3_image, gns3_project, gns3_template, gns3_version`, `actions:        gns3_reload_nodes, gns3_snapshot, gns3_start_nodes, gns3_stop_nodes, gns3_suspend_nodes`, `list resources: gns3_node, gns3_project, gns3_template` and `functions:      console_address, node_name`. Seen 2026-11-04 for 0.3.0 (the same commands against a build in a scratch folder; no GNS3 server is needed). Actions, list resources and functions added for 0.3.0 on 2026-11-04. Earlier: resources and data sources seen 2026-10-16 (`gns3_template` added to the resources on 2026-10-16; `gns3_image` added in both lists and version bumped to 0.2.0 on 2026-10-15).
+Expect: `0.3.1` (not yet seen: needs a build of 0.3.1), then `resources:      gns3_cloud, gns3_ethernet_switch, gns3_image, gns3_link, gns3_nat, gns3_node, gns3_project, gns3_qemu, gns3_template` (typed node resources added for 0.4.0; not yet seen), `data sources:   gns3_compute, gns3_image, gns3_project, gns3_template, gns3_version`, `actions:        gns3_reload_nodes, gns3_snapshot, gns3_start_nodes, gns3_stop_nodes, gns3_suspend_nodes`, `list resources: gns3_node, gns3_project, gns3_template` and `functions:      console_address, node_name`. Seen 2026-11-04 for 0.3.0 (the same commands against a build in a scratch folder; no GNS3 server is needed). Actions, list resources and functions added for 0.3.0 on 2026-11-04. Earlier: resources and data sources seen 2026-10-16 (`gns3_template` added to the resources on 2026-10-16; `gns3_image` added in both lists and version bumped to 0.2.0 on 2026-10-15).
 
 Tests: none (the schema listing is not asserted in Go; `TestExamples` loads every resource type)
 
@@ -504,3 +504,74 @@ Pop-Location; Remove-Item -Recurse -Force $d
 Expect (not yet seen: needs a GNS3 server): the apply ends `Apply complete! Resources: 4 added, 0 changed, 0 destroyed.`, then `status after close: closed`. The first plan refreshes `gns3_node.pc1`, `gns3_node.pc2` and `gns3_link.check`, prints `No changes. Your infrastructure matches the configuration.` and a warning `Opened closed GNS3 project tf-check-closed` that names the project and says its nodes were not started, then `status after plan: opened`. The second plan fails with `Error reading GNS3 node` / `returned HTTP 403: The project is not opened` (once per node and link), then `status after plan with the flag off: closed`. Destroy ends `Destroy complete! Resources: 4 destroyed.` (checked on 2.2.61 by `Invoke-Build Gns3Range -Dev -Scenario closed-project-refresh` only for the first plan).
 
 Tests: "TestClosedProjectRefresh", "TestAccClosedProjectRefresh", "TestClosedProjectFlagOff", "TestAccClosedProjectFlagOff", "TestClosedProjectOpener", "TestAccClosedProjectOpener"
+
+
+### 1.14 gns3_nat on a NAT-capable compute
+
+Creates a project with one `gns3_nat` and one `gns3_ethernet_switch`, links them, re-plans, and destroys. It needs a server whose compute can create a NAT node: on Windows the VMware `vmnet8` interface (or whatever `default_nat_interface` names in the server config), on Linux `virbr0`. The block first asks the server itself: it creates and deletes a `nat` node in a throwaway project, and stops with the server's answer (HTTP 409 `NAT interface vmnet8 is missing`) when it cannot. `gns3_nat` has never run against a live server; this item is where that happens. Section 1 needs a GNS3 server (`Invoke-Build Gns3Start`).
+
+```powershell
+Set-Location 'C:\__Code\terraform-provider-gns3'
+go install .
+$bin = go env GOBIN; if (-not $bin) { $bin = Join-Path (go env GOPATH) 'bin' }
+$env:TF_CLI_CONFIG_FILE = Join-Path $env:TEMP 'gns3-dev.tfrc'
+@"
+provider_installation {
+  dev_overrides {
+    "JerryBalmer1/gns3" = "$($bin -replace '\', '/')"
+  }
+  direct {}
+}
+"@ | Set-Content -Path $env:TF_CLI_CONFIG_FILE -Encoding ascii
+$gns3 = "http://$(if ($env:GNS3_HOST) { $env:GNS3_HOST } else { '127.0.0.1' }):$(if ($env:GNS3_PORT) { $env:GNS3_PORT } else { 3080 })"
+$tf = if ($env:TERRAFORM_EXE) { $env:TERRAFORM_EXE } else { 'terraform' }
+$p = Invoke-RestMethod "$gns3/v2/projects" -Method Post -ContentType application/json -Body (@{ name = 'tf-probe-nat-1.14' } | ConvertTo-Json)
+$n = Invoke-RestMethod "$gns3/v2/projects/$($p.project_id)/nodes" -Method Post -ContentType application/json -Body (@{ name = 'nat-probe'; node_type = 'nat'; compute_id = 'local' } | ConvertTo-Json) -SkipHttpErrorCheck -StatusCodeVariable sc
+"probe: HTTP $sc"
+Invoke-RestMethod "$gns3/v2/projects/$($p.project_id)/close" -Method Post | Out-Null
+Invoke-RestMethod "$gns3/v2/projects/$($p.project_id)" -Method Delete | Out-Null
+if ($sc -ne 201) { throw "This compute cannot create a NAT node: $($n.message)" }
+$d = Join-Path $env:TEMP 'gns3-check-1.14'; New-Item -ItemType Directory -Force $d | Out-Null
+@"
+provider "gns3" {}
+
+resource "gns3_project" "check" {
+  name = "tf-check-nat"
+}
+
+resource "gns3_ethernet_switch" "sw" {
+  project_id = gns3_project.check.project_id
+  name       = "SW1"
+}
+
+resource "gns3_nat" "internet" {
+  project_id = gns3_project.check.project_id
+  name       = "NAT1"
+}
+
+resource "gns3_link" "nat_sw" {
+  project_id = gns3_project.check.project_id
+  node {
+    node_id        = gns3_nat.internet.node_id
+    adapter_number = gns3_nat.internet.ports[0].adapter_number
+    port_number    = gns3_nat.internet.ports[0].port_number
+  }
+  node {
+    node_id        = gns3_ethernet_switch.sw.node_id
+    adapter_number = gns3_ethernet_switch.sw.ports[0].adapter_number
+    port_number    = gns3_ethernet_switch.sw.ports[0].port_number
+  }
+}
+"@ | Set-Content -Path (Join-Path $d 'main.tf') -Encoding ascii
+Push-Location $d
+& $tf apply -auto-approve
+& $tf state show -no-color gns3_nat.internet
+& $tf plan -detailed-exitcode
+"plan exit code: $LASTEXITCODE"
+& $tf destroy -auto-approve
+Pop-Location; Remove-Item -Recurse -Force $d
+```
+
+Expect (not yet seen: needs a NAT-capable compute): `probe: HTTP 201`, then an apply ending `Apply complete! Resources: 4 added, 0 changed, 0 destroyed.`; `state show` lists `gns3_nat.internet` with the common attributes, a `ports` list with one entry (the fake models it as `nat0`, adapter 0, port 0, `ethernet`; the real shape is what this item confirms) and a `console` that may be null; the plan prints `No changes.` and `plan exit code: 0`; destroy ends `Destroy complete! Resources: 4 destroyed.` On a host without the interface the first lines say `probe: HTTP 409` and the block throws `NAT interface vmnet8 is missing...`; that is the answer, not a failure of the provider.
+
+Tests: "TestNatResource", "TestAccNatResource" (skips when the server answers the 409), "TestNatResourceUnavailable"; the scenario `typed-nat` covers the link to a switch (no Go test links a NAT node)

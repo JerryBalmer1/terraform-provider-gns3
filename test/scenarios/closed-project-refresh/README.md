@@ -2,7 +2,7 @@
 
 Up: [Scenario tests](../README.md)
 
-See also: [actions-start-stop](../actions-start-stop/README.md), [image-upload](../image-upload/README.md), [project-only](../project-only/README.md), [query-adopt](../query-adopt/README.md), [template-roundtrip](../template-roundtrip/README.md), [two-nodes-one-link](../two-nodes-one-link/README.md), [vpcs-startup-config](../vpcs-startup-config/README.md)
+See also: [actions-start-stop](../actions-start-stop/README.md), [closed-project-destroy](../closed-project-destroy/README.md), [image-upload](../image-upload/README.md), [project-only](../project-only/README.md), [query-adopt](../query-adopt/README.md), [template-roundtrip](../template-roundtrip/README.md), [two-nodes-one-link](../two-nodes-one-link/README.md), [vpcs-startup-config](../vpcs-startup-config/README.md), [typed-nat](../typed-nat/README.md), [typed-switch-lab](../typed-switch-lab/README.md)
 
 Builds a project `tf-scenario-closed-project-refresh` with two VPCS nodes, `PC1` at (-150, 0) and `PC2` at (150, 0), made from the built-in `VPCS` template, joined by one `gns3_link` (the shape of [two-nodes-one-link](../two-nodes-one-link/README.md)). `checks.ps1` then closes the project through the API and runs `terraform plan`.
 

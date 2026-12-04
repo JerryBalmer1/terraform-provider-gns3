@@ -103,7 +103,7 @@ func (e testEnv) checkGone(resourceType string) resource.TestCheckFunc {
 			switch resourceType {
 			case "gns3_project":
 				_, err = e.client.GetProject(ctx, a["project_id"])
-			case "gns3_node":
+			case "gns3_node", "gns3_ethernet_switch", "gns3_nat", "gns3_cloud", "gns3_qemu":
 				_, err = e.client.GetNode(ctx, a["project_id"], a["node_id"])
 			case "gns3_link":
 				_, err = e.client.GetLink(ctx, a["project_id"], a["link_id"])
@@ -273,7 +273,11 @@ func TestAccExamples(t *testing.T) {
 	for _, file := range exampleDirs(t) {
 		t.Run(filepath.Base(filepath.Dir(file)), func(t *testing.T) {
 			skipUnappliedExample(t, filepath.Base(filepath.Dir(file)))
-			resource.Test(t, examplesTestCase(accEnv(t), file))
+			env := accEnv(t)
+			if filepath.Base(filepath.Dir(file)) == "gns3_nat" {
+				skipWithoutNAT(t, env)
+			}
+			resource.Test(t, examplesTestCase(env, file))
 		})
 	}
 }

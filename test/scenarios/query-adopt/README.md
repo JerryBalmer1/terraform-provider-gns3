@@ -2,7 +2,7 @@
 
 Up: [Scenario tests](../README.md)
 
-See also: [actions-start-stop](../actions-start-stop/README.md), [closed-project-refresh](../closed-project-refresh/README.md), [image-upload](../image-upload/README.md), [project-only](../project-only/README.md), [template-roundtrip](../template-roundtrip/README.md), [two-nodes-one-link](../two-nodes-one-link/README.md), [vpcs-startup-config](../vpcs-startup-config/README.md)
+See also: [actions-start-stop](../actions-start-stop/README.md), [closed-project-destroy](../closed-project-destroy/README.md), [closed-project-refresh](../closed-project-refresh/README.md), [image-upload](../image-upload/README.md), [project-only](../project-only/README.md), [template-roundtrip](../template-roundtrip/README.md), [two-nodes-one-link](../two-nodes-one-link/README.md), [vpcs-startup-config](../vpcs-startup-config/README.md), [typed-nat](../typed-nat/README.md), [typed-switch-lab](../typed-switch-lab/README.md)
 
 Builds one empty `gns3_project` named `tf-scenario-query-adopt`, then runs `terraform query` against [adopt.tfquery.hcl](adopt.tfquery.hcl). That file declares two list blocks:
 

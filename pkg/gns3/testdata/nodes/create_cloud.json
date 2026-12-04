@@ -1,0 +1,175 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodes.html",
+  "_notes": "The docs sample shows no ethernet_switch, cloud, qemu or nat node and describe properties as a free-form object; the keys, defaults and checks in this fixture are what the server does (docs/api-drift.md, Typed node resources). The project and node IDs are from a throwaway probe project.",
+  "request": {
+    "method": "POST",
+    "path": "/v2/projects/98a83f39-a567-409b-8353-1e88272c9a7c/nodes",
+    "body": {
+      "properties": {
+        "remote_console_port": 2000,
+        "remote_console_host": "10.0.0.1",
+        "ports_mapping": [
+          {
+            "port_number": 0,
+            "interface": "Ethernet",
+            "name": "eth-a",
+            "type": "ethernet"
+          },
+          {
+            "port_number": 1,
+            "interface": "tap-tf-probe",
+            "name": "tap-x",
+            "type": "tap"
+          },
+          {
+            "port_number": 2,
+            "interface": "udp:10000:127.0.0.1:10001",
+            "name": "udp-y",
+            "type": "udp"
+          }
+        ],
+        "remote_console_type": "telnet"
+      },
+      "compute_id": "local",
+      "name": "Cloud1",
+      "node_type": "cloud"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "command_line": null,
+      "compute_id": "local",
+      "console": null,
+      "console_auto_start": false,
+      "console_host": "127.0.0.1",
+      "console_type": null,
+      "custom_adapters": [],
+      "first_port_name": null,
+      "height": 59,
+      "label": {
+        "rotation": 0,
+        "style": null,
+        "text": "Cloud1",
+        "x": null,
+        "y": -40
+      },
+      "locked": false,
+      "name": "Cloud1",
+      "node_directory": "C:\\Users\\jlbal\\AppData\\Local\\Temp\\gns3\\data\\projects\\98a83f39-a567-409b-8353-1e88272c9a7c\\project-files\\builtin\\6356a994-07eb-4d3f-b00d-322883d695d6",
+      "node_id": "6356a994-07eb-4d3f-b00d-322883d695d6",
+      "node_type": "cloud",
+      "port_name_format": "Ethernet{0}",
+      "port_segment_size": 0,
+      "ports": [
+        {
+          "adapter_number": 0,
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "name": "eth-a",
+          "port_number": 0,
+          "short_name": "eth-a"
+        },
+        {
+          "adapter_number": 0,
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "name": "tap-x",
+          "port_number": 1,
+          "short_name": "tap-x"
+        },
+        {
+          "adapter_number": 0,
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "name": "udp-y",
+          "port_number": 2,
+          "short_name": "udp-y"
+        }
+      ],
+      "project_id": "98a83f39-a567-409b-8353-1e88272c9a7c",
+      "properties": {
+        "interfaces": [
+          {
+            "name": "Local Area Connection",
+            "special": true,
+            "type": "ethernet"
+          },
+          {
+            "name": "OpenVPN Wintun",
+            "special": true,
+            "type": "ethernet"
+          },
+          {
+            "name": "VirtualBox Host-Only Network",
+            "special": true,
+            "type": "ethernet"
+          },
+          {
+            "name": "Ethernet",
+            "special": false,
+            "type": "ethernet"
+          },
+          {
+            "name": "Local Area Connection 3",
+            "special": true,
+            "type": "ethernet"
+          },
+          {
+            "name": "OpenVPN Data Channel Offload",
+            "special": false,
+            "type": "ethernet"
+          },
+          {
+            "name": "Wi-Fi",
+            "special": true,
+            "type": "ethernet"
+          },
+          {
+            "name": "Bluetooth Network Connection",
+            "special": true,
+            "type": "ethernet"
+          }
+        ],
+        "ports_mapping": [
+          {
+            "interface": "Ethernet",
+            "name": "eth-a",
+            "port_number": 0,
+            "type": "ethernet"
+          },
+          {
+            "interface": "tap-tf-probe",
+            "name": "tap-x",
+            "port_number": 1,
+            "type": "tap"
+          },
+          {
+            "interface": "udp:10000:127.0.0.1:10001",
+            "name": "udp-y",
+            "port_number": 2,
+            "type": "udp"
+          }
+        ],
+        "remote_console_host": "10.0.0.1",
+        "remote_console_http_path": "/",
+        "remote_console_port": 2000,
+        "remote_console_type": "telnet"
+      },
+      "status": "started",
+      "symbol": ":/symbols/computer.svg",
+      "template_id": null,
+      "width": 65,
+      "x": 0,
+      "y": 0,
+      "z": 1
+    }
+  }
+}

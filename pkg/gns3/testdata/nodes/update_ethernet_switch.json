@@ -1,0 +1,107 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeid.html",
+  "_notes": "The docs sample shows no ethernet_switch, cloud, qemu or nat node and describe properties as a free-form object; the keys, defaults and checks in this fixture are what the server does (docs/api-drift.md, Typed node resources). The project and node IDs are from a throwaway probe project.",
+  "request": {
+    "method": "PUT",
+    "path": "/v2/projects/739b8bc6-d39e-44ff-9d23-552e983c4a2b/nodes/38d50de9-0b63-4ae6-afc0-3db0e4f17ebe",
+    "body": {
+      "name": "SW2b",
+      "properties": {
+        "ports_mapping": [
+          {
+            "vlan": 1,
+            "name": "uplink",
+            "type": "dot1q",
+            "port_number": 0
+          },
+          {
+            "vlan": 30,
+            "name": "Ethernet1",
+            "type": "access",
+            "port_number": 1
+          }
+        ]
+      },
+      "compute_id": "local",
+      "console_type": "telnet",
+      "x": 100,
+      "node_type": "ethernet_switch",
+      "y": -50
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "command_line": null,
+      "compute_id": "local",
+      "console": 5004,
+      "console_auto_start": false,
+      "console_host": "127.0.0.1",
+      "console_type": "telnet",
+      "custom_adapters": [],
+      "first_port_name": null,
+      "height": 59,
+      "label": {
+        "rotation": 0,
+        "style": null,
+        "text": "SW2b",
+        "x": null,
+        "y": -40
+      },
+      "locked": false,
+      "name": "SW2b",
+      "node_directory": null,
+      "node_id": "38d50de9-0b63-4ae6-afc0-3db0e4f17ebe",
+      "node_type": "ethernet_switch",
+      "port_name_format": "Ethernet{0}",
+      "port_segment_size": 0,
+      "ports": [
+        {
+          "adapter_number": 0,
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "name": "Ethernet0",
+          "port_number": 0,
+          "short_name": "e0"
+        },
+        {
+          "adapter_number": 0,
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "name": "Ethernet1",
+          "port_number": 1,
+          "short_name": "e1"
+        }
+      ],
+      "project_id": "739b8bc6-d39e-44ff-9d23-552e983c4a2b",
+      "properties": {
+        "ports_mapping": [
+          {
+            "name": "Ethernet0",
+            "port_number": 0,
+            "type": "dot1q",
+            "vlan": 1
+          },
+          {
+            "name": "Ethernet1",
+            "port_number": 1,
+            "type": "access",
+            "vlan": 30
+          }
+        ]
+      },
+      "status": "started",
+      "symbol": ":/symbols/computer.svg",
+      "template_id": null,
+      "width": 65,
+      "x": 100,
+      "y": -50,
+      "z": 1
+    }
+  }
+}

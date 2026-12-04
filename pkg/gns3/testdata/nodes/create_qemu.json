@@ -1,0 +1,126 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodes.html",
+  "_notes": "The docs sample shows no ethernet_switch, cloud, qemu or nat node and describe properties as a free-form object; the keys, defaults and checks in this fixture are what the server does (docs/api-drift.md, Typed node resources). The project and node IDs are from a throwaway probe project.",
+  "request": {
+    "method": "POST",
+    "path": "/v2/projects/98a83f39-a567-409b-8353-1e88272c9a7c/nodes",
+    "body": {
+      "properties": {
+        "adapter_type": "virtio-net-pci",
+        "qemu_path": "C:\\Program Files\\GNS3\\qemu-3.1.0\\qemu-system-x86_64w.exe",
+        "adapters": 2,
+        "ram": 512,
+        "cpus": 2,
+        "options": "-nographic",
+        "boot_priority": "cd"
+      },
+      "compute_id": "local",
+      "name": "Q1",
+      "node_type": "qemu"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "command_line": "",
+      "compute_id": "local",
+      "console": 5044,
+      "console_auto_start": false,
+      "console_host": "127.0.0.1",
+      "console_type": "telnet",
+      "custom_adapters": [],
+      "first_port_name": null,
+      "height": 59,
+      "label": {
+        "rotation": 0,
+        "style": null,
+        "text": "Q1",
+        "x": null,
+        "y": -40
+      },
+      "locked": false,
+      "name": "Q1",
+      "node_directory": "C:\\Users\\jlbal\\AppData\\Local\\Temp\\gns3\\data\\projects\\98a83f39-a567-409b-8353-1e88272c9a7c\\project-files\\qemu\\4d775946-d98b-4508-ae5c-490e19ff79dd",
+      "node_id": "4d775946-d98b-4508-ae5c-490e19ff79dd",
+      "node_type": "qemu",
+      "port_name_format": "Ethernet{0}",
+      "port_segment_size": 0,
+      "ports": [
+        {
+          "adapter_number": 0,
+          "adapter_type": "virtio-net-pci",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "mac_address": "0c:77:59:46:00:00",
+          "name": "Ethernet0",
+          "port_number": 0,
+          "short_name": "e0"
+        },
+        {
+          "adapter_number": 1,
+          "adapter_type": "virtio-net-pci",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "mac_address": "0c:77:59:46:00:01",
+          "name": "Ethernet1",
+          "port_number": 0,
+          "short_name": "e1"
+        }
+      ],
+      "project_id": "98a83f39-a567-409b-8353-1e88272c9a7c",
+      "properties": {
+        "adapter_type": "virtio-net-pci",
+        "adapters": 2,
+        "bios_image": "",
+        "bios_image_md5sum": null,
+        "boot_priority": "cd",
+        "cdrom_image": "",
+        "cdrom_image_md5sum": null,
+        "cpu_throttling": 0,
+        "cpus": 2,
+        "create_config_disk": false,
+        "hda_disk_image": "",
+        "hda_disk_image_md5sum": null,
+        "hda_disk_interface": "none",
+        "hdb_disk_image": "",
+        "hdb_disk_image_md5sum": null,
+        "hdb_disk_interface": "none",
+        "hdc_disk_image": "",
+        "hdc_disk_image_md5sum": null,
+        "hdc_disk_interface": "none",
+        "hdd_disk_image": "",
+        "hdd_disk_image_md5sum": null,
+        "hdd_disk_interface": "none",
+        "initrd": "",
+        "initrd_md5sum": null,
+        "kernel_command_line": "",
+        "kernel_image": "",
+        "kernel_image_md5sum": null,
+        "legacy_networking": false,
+        "mac_address": "0c:77:59:46:00:00",
+        "on_close": "power_off",
+        "options": "-nographic",
+        "platform": "x86_64",
+        "process_priority": "low",
+        "qemu_path": "C:\\Program Files\\GNS3\\qemu-3.1.0\\qemu-system-x86_64w.exe",
+        "ram": 512,
+        "replicate_network_connection_state": true,
+        "tpm": false,
+        "uefi": false,
+        "usage": ""
+      },
+      "status": "stopped",
+      "symbol": ":/symbols/computer.svg",
+      "template_id": null,
+      "width": 65,
+      "x": 0,
+      "y": 0,
+      "z": 1
+    }
+  }
+}

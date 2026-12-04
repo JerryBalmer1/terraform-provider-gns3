@@ -1,0 +1,6 @@
+{
+  "name": "typed-switch-lab",
+  "description": "Two VPCS nodes joined through a gns3_ethernet_switch whose two ports are access ports in VLAN 10.",
+  "requires": ["server"],
+  "minVersion": "0.4.0"
+}

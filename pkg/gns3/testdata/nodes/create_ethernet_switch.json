@@ -1,0 +1,128 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodes.html",
+  "_notes": "The docs sample shows no ethernet_switch, cloud, qemu or nat node and describe properties as a free-form object; the keys, defaults and checks in this fixture are what the server does (docs/api-drift.md, Typed node resources). The project and node IDs are from a throwaway probe project.",
+  "request": {
+    "method": "POST",
+    "path": "/v2/projects/98a83f39-a567-409b-8353-1e88272c9a7c/nodes",
+    "body": {
+      "properties": {
+        "ports_mapping": [
+          {
+            "vlan": 10,
+            "port_number": 0,
+            "name": "Ethernet0",
+            "type": "access"
+          },
+          {
+            "vlan": 1,
+            "port_number": 1,
+            "name": "Ethernet1",
+            "type": "dot1q"
+          },
+          {
+            "vlan": 5,
+            "port_number": 2,
+            "ethertype": "0x88A8",
+            "name": "Ethernet2",
+            "type": "qinq"
+          }
+        ]
+      },
+      "compute_id": "local",
+      "name": "SW1",
+      "node_type": "ethernet_switch"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "command_line": null,
+      "compute_id": "local",
+      "console": 5037,
+      "console_auto_start": false,
+      "console_host": "127.0.0.1",
+      "console_type": "none",
+      "custom_adapters": [],
+      "first_port_name": null,
+      "height": 59,
+      "label": {
+        "rotation": 0,
+        "style": null,
+        "text": "SW1",
+        "x": null,
+        "y": -40
+      },
+      "locked": false,
+      "name": "SW1",
+      "node_directory": null,
+      "node_id": "2ab9d316-727b-4e3b-97d0-75425f1bfc65",
+      "node_type": "ethernet_switch",
+      "port_name_format": "Ethernet{0}",
+      "port_segment_size": 0,
+      "ports": [
+        {
+          "adapter_number": 0,
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "name": "Ethernet0",
+          "port_number": 0,
+          "short_name": "e0"
+        },
+        {
+          "adapter_number": 0,
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "name": "Ethernet1",
+          "port_number": 1,
+          "short_name": "e1"
+        },
+        {
+          "adapter_number": 0,
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "link_type": "ethernet",
+          "name": "Ethernet2",
+          "port_number": 2,
+          "short_name": "e2"
+        }
+      ],
+      "project_id": "98a83f39-a567-409b-8353-1e88272c9a7c",
+      "properties": {
+        "ports_mapping": [
+          {
+            "name": "Ethernet0",
+            "port_number": 0,
+            "type": "access",
+            "vlan": 10
+          },
+          {
+            "name": "Ethernet1",
+            "port_number": 1,
+            "type": "dot1q",
+            "vlan": 1
+          },
+          {
+            "ethertype": "0x88A8",
+            "name": "Ethernet2",
+            "port_number": 2,
+            "type": "qinq",
+            "vlan": 5
+          }
+        ]
+      },
+      "status": "started",
+      "symbol": ":/symbols/computer.svg",
+      "template_id": null,
+      "width": 65,
+      "x": 0,
+      "y": 0,
+      "z": 1
+    }
+  }
+}

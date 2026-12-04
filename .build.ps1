@@ -33,6 +33,10 @@ Param(
     [string]
     $ComputeId = 'local',
 
+    # TestAcc: only run the acceptance tests whose name matches this regex (go test -run); the default is every TestAcc.
+    [string]
+    $Run,
+
     # Gns3Range: run only the scenario with this name (its scenario.json "name").
     [string]
     $Scenario,
@@ -550,6 +554,49 @@ function Get-ScenarioSkip {
     $null
 }
 
+$script:NatCapability = $null
+
+function Get-ScenarioUnmet {
+    # The skip message when scenario.json "requires" a capability the server at $Server lacks, or
+    # $null. One capability: "nat". GNS3 2.2 creates a NAT node only where the compute has the
+    # interface it binds (vmnet8 on Windows; docs/api-drift.md, "Typed node resources"), so the
+    # check is the real thing: create a nat node in a throwaway project, then delete both.
+    # The answer is cached per run. "server" and "image" are not checked here.
+    param([pscustomobject] $Meta, [string] $Server)
+    foreach ($need in @($Meta.requires)) {
+        if ($need -ne 'nat') { continue }
+        if ($null -eq $script:NatCapability) {
+            $project = $null
+            $call = {
+                param($Method, $Path, $Body)
+                $a = @{ Uri = "$Server$Path"; Method = $Method; SkipHttpErrorCheck = $true; StatusCodeVariable = 'sc' }
+                if ($null -ne $Body) { $a.Body = ($Body | ConvertTo-Json -Compress); $a.ContentType = 'application/json' }
+                $r = Invoke-RestMethod @a
+                [pscustomobject]@{ Status = $sc; Body = $r }
+            }
+            try {
+                $p = & $call Post '/v2/projects' @{ name = "tf-probe-nat-$([guid]::NewGuid().ToString('N').Substring(0, 8))" }
+                if ($p.Status -ne 201) { throw "creating the nat probe project answered HTTP $($p.Status)" }
+                $project = $p.Body.project_id
+                $n = & $call Post "/v2/projects/$project/nodes" @{ name = 'nat-probe'; node_type = 'nat'; compute_id = 'local' }
+                if ($n.Status -eq 201) { $script:NatCapability = '' }
+                else {
+                    $detail = if ($n.Body.message) { $n.Body.message } else { "$($n.Body)" }
+                    $script:NatCapability = "requires a NAT-capable compute: creating a nat node answered HTTP $($n.Status): $detail"
+                }
+            }
+            finally {
+                if ($project) {
+                    $null = & $call Post "/v2/projects/$project/close"
+                    $null = & $call Delete "/v2/projects/$project"
+                }
+            }
+        }
+        if ($script:NatCapability) { return $script:NatCapability }
+    }
+    $null
+}
+
 # Gns3Range -Quiet: the log file the running scenario writes to, or $null to write to the console.
 $script:ScenarioLog = $null
 
@@ -609,7 +656,8 @@ function Invoke-Scenario {
             switch ($need) {
                 'server' { }
                 'image' { Write-ScenarioNote "Wrote $(New-ScenarioDummyImage)" }
-                default { throw "scenario.json requires '$need', which Gns3Range does not know (server, image)." }
+                'nat' { }   # checked before the scenario starts: Get-ScenarioUnmet
+                default { throw "scenario.json requires '$need', which Gns3Range does not know (server, image, nat)." }
             }
         }
         $step = 'init'
@@ -1080,14 +1128,15 @@ task TestAcc {
         $started = Start-Gns3Server
     }
 
+    $runPattern = if ($Run) { $Run } else { 'TestAcc' }
     $log = Join-Path $PSScriptRoot "acc-run-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
     $env:TF_ACC = '1'
     $env:GNS3_HOST = $Gns3Host
     $env:GNS3_PORT = [string]$Gns3Port
     try {
-        Write-Host "go test ./internal/provider/ -run TestAcc -count=1 -v -timeout 60m  (log: $log)"
+        Write-Host "go test ./internal/provider/ -run $runPattern -count=1 -v -timeout 60m  (log: $log)"
         $code = Use-Terraform {
-            go test ./internal/provider/ -run TestAcc -count=1 -v -timeout 60m 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log | Write-Host
+            go test ./internal/provider/ -run $runPattern -count=1 -v -timeout 60m 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log | Write-Host
             $LASTEXITCODE
         }
     }
@@ -1177,6 +1226,8 @@ function Invoke-Gns3Range {
         $rows = foreach ($s in $run) {
             if (-not $Quiet) { Write-Host "== $($s.Meta.name): $($s.Meta.description)" -ForegroundColor Cyan }
             $skip = Get-ScenarioSkip -Dir $s.Dir -Meta $s.Meta -Dev:$Dev
+            # A missing capability skips a run or an inspect; -Destroy still has to clean up.
+            if (-not $skip -and -not $Destroy) { $skip = Get-ScenarioUnmet -Meta $s.Meta -Server $server }
             if ($skip) {
                 if (-not $Quiet) { Write-Host "$($s.Meta.name): SKIP: $skip" -ForegroundColor Yellow }
                 [pscustomobject]@{ Scenario = $s.Meta.name; Action = $(if ($Destroy) { 'destroy' } elseif ($Inspect) { 'inspect' } else { 'run' }); Result = 'SKIP'; FailedStep = $null; Seconds = 0; Message = $skip; Guide = @() }
