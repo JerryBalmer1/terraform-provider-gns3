@@ -1,0 +1,6 @@
+{
+  "name": "drawing-basic",
+  "description": "An empty project with two gns3_drawing resources: a caption with defaults and a locked box that destroy has to unlock before deleting.",
+  "requires": ["server"],
+  "minVersion": "0.4.0"
+}

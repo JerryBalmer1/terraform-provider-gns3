@@ -1,0 +1,16 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/drawing/projectsprojectiddrawingsdrawingid.html",
+  "_notes": "Not in the docs sample. 2.2.61 answers 404 for a drawing that does not exist (here, one just deleted).",
+  "request": {
+    "method": "GET",
+    "path": "/v2/projects/c3cb9a7c-7311-48ed-80b1-e217c9f5b4eb/drawings/ed5c2fed-da73-4bda-8fb9-272906a65e85"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Drawing ID ed5c2fed-da73-4bda-8fb9-272906a65e85 doesn't exist",
+      "status": 404
+    }
+  }
+}

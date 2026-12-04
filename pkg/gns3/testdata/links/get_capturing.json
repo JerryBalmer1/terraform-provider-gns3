@@ -1,0 +1,44 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkid.html",
+  "_notes": "GET of a link while a capture runs: the same four capture fields as the start_capture answer.",
+  "request": {
+    "method": "GET",
+    "path": "/v2/projects/c3cb9a7c-7311-48ed-80b1-e217c9f5b4eb/links/669c6c45-5db8-417d-9d6c-b7d7857a5c15"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "capture_compute_id": "local",
+      "capture_file_name": "tf-fixture.pcap",
+      "capture_file_path": "C:\\Users\\jlbal\\AppData\\Local\\Temp\\gns3\\data\\projects\\c3cb9a7c-7311-48ed-80b1-e217c9f5b4eb\\project-files\\captures\\tf-fixture.pcap",
+      "capturing": true,
+      "filters": {},
+      "link_id": "669c6c45-5db8-417d-9d6c-b7d7857a5c15",
+      "link_style": {},
+      "link_type": "ethernet",
+      "nodes": [
+        {
+          "adapter_number": 0,
+          "label": {
+            "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
+            "text": "0/0"
+          },
+          "node_id": "809bbaa8-de72-43f1-b3fb-865aded140e0",
+          "port_number": 0
+        },
+        {
+          "adapter_number": 0,
+          "label": {
+            "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
+            "text": "0/0"
+          },
+          "node_id": "9ffce70d-f402-4908-adfe-e780ee936f07",
+          "port_number": 0
+        }
+      ],
+      "project_id": "c3cb9a7c-7311-48ed-80b1-e217c9f5b4eb",
+      "suspend": false
+    }
+  }
+}

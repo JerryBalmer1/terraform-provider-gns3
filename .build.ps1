@@ -86,6 +86,12 @@ Param(
     [string]
     $Body,
 
+    # RecordFixture: a file whose bytes are sent as the request body (application/octet-stream), for
+    # raw and non-JSON bodies such as a node config file. Recorded as the fixture's request "text",
+    # so the file must be UTF-8 text. Not with -Body.
+    [string]
+    $BodyFile,
+
     # RecordFixture: the GNS3 API docs page for the endpoint. Required for a new fixture; an
     # existing fixture keeps its _source (and _notes) unless this is given.
     [string]
@@ -961,11 +967,13 @@ task Gns3Images {
 # fixture: pkg/gns3/testdata/<Name>.json with _header "recorded from GNS3 <version> on <date>",
 # _source, request {method, path, body} and response {status, body | text}. Refuses any other
 # server (the probe skill: never record from Jerry's GUI server). A new fixture needs -Source; an
-# existing one keeps its _source and _notes, which the task tells you to review. JSON request
-# bodies only; node-file calls with raw text bodies are recorded by hand.
+# existing one keeps its _source and _notes, which the task tells you to review. -Body is a JSON
+# request body; -BodyFile sends a file's bytes as application/octet-stream and records them as the
+# request "text" (node-file writes).
 # -ExpectStatus <n> records a call that is meant to fail and refuses to write the file when the
 # server answers a different status.
 #   Invoke-Build RecordFixture -Name snapshots/list -Method GET -Path /v2/projects/<id>/snapshots
+#   Invoke-Build RecordFixture -Name nodes/file_write_private -Method POST -Path /v2/projects/<id>/nodes/<id>/files/configs/i1_private-config.cfg -BodyFile .\private.cfg -Source <docs URL>
 #   Invoke-Build RecordFixture -Name nodes/get_closed_403 -Method GET -Path /v2/projects/<id>/nodes/<id> -ExpectStatus 403 -Source <docs URL>
 task RecordFixture {
     if ($Name -cnotmatch '^[a-z0-9_]+/[a-z0-9_]+$') { throw "-Name must be <area>/<name> (lower case, digits, _), got '$Name'." }
@@ -978,9 +986,19 @@ task RecordFixture {
     $old = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable } else { $null }
     $src = if ($Source) { $Source } elseif ($old) { $old._source } else { $null }
     if (-not $src) { throw "$Name is a new fixture: give -Source <GNS3 API docs page URL>." }
+    if ($Body -and $BodyFile) { throw '-Body and -BodyFile are alternatives: give one.' }
     $requestBody = $null
+    $requestText = $null
+    $bodyBytes = $null
     if ($Body) {
         try { $requestBody = $Body | ConvertFrom-Json -AsHashtable -NoEnumerate } catch { throw "-Body is not valid JSON: $_" }
+    }
+    elseif ($BodyFile) {
+        if (-not (Test-Path -LiteralPath $BodyFile -PathType Leaf)) { throw "-BodyFile '$BodyFile' is not a file." }
+        $bodyBytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $BodyFile).Path)
+        # The fixture keeps the body as text, so refuse bytes that would not survive the round trip.
+        try { $requestText = [Text.UTF8Encoding]::new($false, $true).GetString($bodyBytes) }
+        catch { throw "-BodyFile '$BodyFile' is not valid UTF-8; a fixture records the request body as text." }
     }
 
     $server = "http://${Gns3Host}:$Gns3Port"
@@ -988,6 +1006,7 @@ task RecordFixture {
     if (-not $version) { throw "No GNS3 server answers GET $server/v2/version. Gns3Start's server may be on another -Gns3Port." }
     $call = @{ Uri = "$server$Path"; Method = $Method; SkipHttpErrorCheck = $true }
     if ($Body) { $call.ContentType = 'application/json'; $call.Body = $Body }
+    elseif ($BodyFile) { $call.ContentType = 'application/octet-stream'; $call.Body = $bodyBytes }
     $answer = Invoke-WebRequest @call
     $response = [ordered]@{ status = [int]$answer.StatusCode }
     if ($ExpectStatus -gt 0 -and $response.status -ne $ExpectStatus) {
@@ -1002,6 +1021,7 @@ task RecordFixture {
     if ($old -and $old._notes) { $fixture._notes = $old._notes }
     $request = [ordered]@{ method = $Method; path = $Path }
     if ($null -ne $requestBody) { $request.body = $requestBody }
+    if ($null -ne $requestText) { $request.text = $requestText }
     $fixture.request = $request
     $fixture.response = $response
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file)

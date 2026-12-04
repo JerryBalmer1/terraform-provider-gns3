@@ -1,0 +1,16 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeidfilespath.html",
+  "_notes": "Before the first write the private config file does not exist: 404 with a message that names the project-files path.",
+  "request": {
+    "method": "GET",
+    "path": "/v2/projects/152b9fe9-0d05-4c36-8215-963d1ee552d7/nodes/b6e9107b-28a7-4c06-83b7-bdfe698b7fef/files/configs/i1_private-config.cfg"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "GET /projects/152b9fe9-0d05-4c36-8215-963d1ee552d7/files/project-files/dynamips/b6e9107b-28a7-4c06-83b7-bdfe698b7fef/configs/i1_private-config.cfg not found",
+      "status": 404
+    }
+  }
+}

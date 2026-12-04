@@ -25,6 +25,7 @@ type Client interface {
 	ComputesAPI
 	ImagesAPI
 	SnapshotsAPI
+	DrawingsAPI
 	VersionAPI
 
 	// APIVersion is the REST API generation this client speaks, "v2" or "v3".

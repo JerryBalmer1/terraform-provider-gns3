@@ -63,6 +63,7 @@ type nodeResourceModel struct {
 	NodeType      types.String         `tfsdk:"node_type"`
 	Properties    jsontypes.Normalized `tfsdk:"properties"`
 	StartupConfig types.String         `tfsdk:"startup_config"`
+	PrivateConfig types.String         `tfsdk:"private_config"`
 }
 
 func (r *nodeResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -96,7 +97,7 @@ func (r *nodeResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				"For `vpcs`, `startup_script` is written to and read from the node's `startup.vpc` file rather than sent as a property, " +
 				"because GNS3 2.2 rejects it in node updates. It cannot be combined with `startup_config`. " +
 				"For `dynamips`, `startup_config_content` and `private_config_content` are refused: GNS3 2.2 accepts them " +
-				"at create but then fails every later update of the node; use `startup_config` instead.",
+				"at create but then fails every later update of the node; use `startup_config` and `private_config` instead.",
 		},
 		"startup_config": schema.StringAttribute{
 			Optional: true,
@@ -112,6 +113,19 @@ func (r *nodeResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				"and `iou` and `docker` are not supported yet: " +
 				"setting it on those, or on any other node type, is an error, at plan time when the node type " +
 				"(or the template's type) is known.",
+		},
+		"private_config": schema.StringAttribute{
+			Optional:  true,
+			Sensitive: true,
+			MarkdownDescription: "Private configuration of a `dynamips` router as text, such as the part of an IOS config that holds " +
+				"secrets; keep it in a file with `file(\"${path.module}/private.cfg\")`. It works like `startup_config` and goes to " +
+				"`configs/i<dynamips_id>_private-config.cfg` in the node directory through the node files endpoint " +
+				"(checked on GNS3 2.2.61: the file is stored byte for byte and survives renames and a project close and reopen; " +
+				"whether Dynamips loads it at the next start was not checked, it needs a real IOS image). " +
+				"It is read back on refresh, so changes made on the server show as drift; a change is applied in place and takes " +
+				"effect the next time the node starts. Removing the attribute stops managing the file and leaves its content. " +
+				"Setting it on any node type but `dynamips` is an error, at plan time when the node type " +
+				"(or the template's type) is known. The value is marked sensitive.",
 		},
 	})
 	resp.Schema = schema.Schema{
@@ -150,6 +164,9 @@ func (r *nodeResource) ValidateConfig(ctx context.Context, req resource.Validate
 	nodeType := cfg.NodeType.ValueString()
 	props := decodeProperties(cfg.Properties, &resp.Diagnostics)
 	_, files := splitProperties(nodeType, props, &resp.Diagnostics)
+	if !cfg.PrivateConfig.IsNull() {
+		checkPrivateConfigType(nodeType, &resp.Diagnostics)
+	}
 	if cfg.StartupConfig.IsNull() {
 		return
 	}
@@ -177,9 +194,14 @@ func (r *nodeResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	}
 	if req.State.Raw.IsNull() {
 		// A configured node_type was already checked in ValidateConfig.
-		if !plan.StartupConfig.IsNull() && !plan.TemplateID.IsNull() && r.client != nil {
+		if (!plan.StartupConfig.IsNull() || !plan.PrivateConfig.IsNull()) && !plan.TemplateID.IsNull() && r.client != nil {
 			if nodeType, ok := r.templateNodeType(ctx, plan, &resp.Diagnostics); ok {
-				checkStartupConfigType(nodeType, &resp.Diagnostics)
+				if !plan.StartupConfig.IsNull() {
+					checkStartupConfigType(nodeType, &resp.Diagnostics)
+				}
+				if !plan.PrivateConfig.IsNull() {
+					checkPrivateConfigType(nodeType, &resp.Diagnostics)
+				}
 			}
 		}
 		return
@@ -190,6 +212,9 @@ func (r *nodeResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	}
 	if !plan.StartupConfig.IsNull() && !state.NodeType.IsNull() {
 		checkStartupConfigType(state.NodeType.ValueString(), &resp.Diagnostics)
+	}
+	if !plan.PrivateConfig.IsNull() && !state.NodeType.IsNull() {
+		checkPrivateConfigType(state.NodeType.ValueString(), &resp.Diagnostics)
 	}
 	propsChanged := !plan.Properties.IsNull() && !plan.Properties.Equal(state.Properties)
 	consoleChanged := !plan.ConsoleType.Equal(state.ConsoleType)
@@ -236,12 +261,12 @@ var fileProperties = map[string]map[string]string{
 // create but then caches and forwards on every later PUT to a compute schema
 // that rejects them, so the node can never be updated again (HTTP 400
 // "Additional properties are not allowed", seen on 2.2.61 for dynamips,
-// docs/api-drift.md). Unlike fileProperties there is no file to redirect
-// private_config_content to, so both are refused.
+// docs/api-drift.md). They are refused; startup_config and private_config
+// write the same files without the cache.
 var refusedProperties = map[string]map[string]string{
 	"dynamips": {
 		"startup_config_content": "use startup_config instead",
-		"private_config_content": "the provider does not manage the private config",
+		"private_config_content": "use private_config instead",
 	},
 }
 
@@ -327,16 +352,42 @@ func startupConfigFile(n *gns3.Node) (string, error) {
 		return file, nil
 	}
 	if n.NodeType == "dynamips" {
-		var id int64
-		raw, ok := n.Properties["dynamips_id"]
-		if !ok || json.Unmarshal(raw, &id) != nil || id <= 0 {
-			return "", fmt.Errorf("dynamips node %s reports no dynamips_id (properties.dynamips_id = %s), so its startup config file is unknown", n.NodeID, raw)
-		}
-		return fmt.Sprintf("configs/i%d_startup-config.cfg", id), nil
+		return dynamipsConfigFile(n, "startup-config")
 	}
 	var diags diag.Diagnostics
 	checkStartupConfigType(n.NodeType, &diags)
 	return "", fmt.Errorf("%s", diags.Errors()[0].Detail())
+}
+
+// privateConfigFile is the path that holds n's private configuration: a
+// dynamips router's configs/i<dynamips_id>_private-config.cfg (seen on 2.2.61,
+// docs/api-drift.md). No other node type has one.
+func privateConfigFile(n *gns3.Node) (string, error) {
+	if n.NodeType != "dynamips" {
+		var diags diag.Diagnostics
+		checkPrivateConfigType(n.NodeType, &diags)
+		return "", fmt.Errorf("%s", diags.Errors()[0].Detail())
+	}
+	return dynamipsConfigFile(n, "private-config")
+}
+
+// dynamipsConfigFile is configs/i<dynamips_id>_<kind>.cfg for a dynamips node.
+func dynamipsConfigFile(n *gns3.Node, kind string) (string, error) {
+	var id int64
+	raw, ok := n.Properties["dynamips_id"]
+	if !ok || json.Unmarshal(raw, &id) != nil || id <= 0 {
+		return "", fmt.Errorf("dynamips node %s reports no dynamips_id (properties.dynamips_id = %s), so its %s file is unknown", n.NodeID, raw, kind)
+	}
+	return fmt.Sprintf("configs/i%d_%s.cfg", id, kind), nil
+}
+
+// checkPrivateConfigType adds an error when nodeType has no private config.
+func checkPrivateConfigType(nodeType string, diags *diag.Diagnostics) {
+	if nodeType == "dynamips" {
+		return
+	}
+	diags.AddAttributeError(path.Root("private_config"), "private_config not supported for node type "+nodeType,
+		fmt.Sprintf("private_config is supported on dynamips nodes only: a %s node has no private configuration.", nodeType))
 }
 
 // templateNodeType returns the node type a create will produce: node_type
@@ -359,33 +410,51 @@ func (r *nodeResource) templateNodeType(ctx context.Context, plan nodeResourceMo
 
 // writeStartupConfig writes startup_config, when set, to n's startup file.
 func writeStartupConfig(ctx context.Context, c gns3.Client, n *gns3.Node, v types.String) error {
+	return writeConfigFile(ctx, c, n, v, startupConfigFile)
+}
+
+// writePrivateConfig writes private_config, when set, to n's private config file.
+func writePrivateConfig(ctx context.Context, c gns3.Client, n *gns3.Node, v types.String) error {
+	return writeConfigFile(ctx, c, n, v, privateConfigFile)
+}
+
+func writeConfigFile(ctx context.Context, c gns3.Client, n *gns3.Node, v types.String, file func(*gns3.Node) (string, error)) error {
 	if v.IsNull() || v.IsUnknown() {
 		return nil
 	}
-	file, err := startupConfigFile(n)
+	name, err := file(n)
 	if err != nil {
 		return err
 	}
-	return c.WriteNodeFile(ctx, n.ProjectID, n.NodeID, file, []byte(v.ValueString()))
+	return c.WriteNodeFile(ctx, n.ProjectID, n.NodeID, name, []byte(v.ValueString()))
 }
 
 // readStartupConfig is the server's startup file content when state manages
 // startup_config (null when the file is missing), otherwise state unchanged.
 func readStartupConfig(ctx context.Context, c gns3.Client, n *gns3.Node, state types.String, diags *diag.Diagnostics) types.String {
+	return readConfigFile(ctx, c, n, state, "startup_config", startupConfigFile, diags)
+}
+
+// readPrivateConfig is readStartupConfig for private_config.
+func readPrivateConfig(ctx context.Context, c gns3.Client, n *gns3.Node, state types.String, diags *diag.Diagnostics) types.String {
+	return readConfigFile(ctx, c, n, state, "private_config", privateConfigFile, diags)
+}
+
+func readConfigFile(ctx context.Context, c gns3.Client, n *gns3.Node, state types.String, attr string, file func(*gns3.Node) (string, error), diags *diag.Diagnostics) types.String {
 	if state.IsNull() {
 		return state
 	}
-	file, err := startupConfigFile(n)
+	name, err := file(n)
 	if err != nil {
-		diags.AddError("Error reading GNS3 node startup_config", err.Error())
+		diags.AddError("Error reading GNS3 node "+attr, err.Error())
 		return state
 	}
-	content, err := c.ReadNodeFile(ctx, n.ProjectID, n.NodeID, file)
+	content, err := c.ReadNodeFile(ctx, n.ProjectID, n.NodeID, name)
 	if gns3.IsNotFound(err) {
 		return types.StringNull()
 	}
 	if err != nil {
-		diags.AddError("Error reading GNS3 node startup_config", err.Error())
+		diags.AddError("Error reading GNS3 node "+attr, err.Error())
 		return state
 	}
 	return types.StringValue(string(content))
@@ -454,9 +523,14 @@ func (r *nodeResource) Create(ctx context.Context, req resource.CreateRequest, r
 
 	// Refuse an unsupported startup_config before anything is created; plan
 	// time may not have known the template.
-	if !plan.StartupConfig.IsNull() {
+	if !plan.StartupConfig.IsNull() || !plan.PrivateConfig.IsNull() {
 		if nodeType, ok := r.templateNodeType(ctx, plan, &resp.Diagnostics); ok {
-			checkStartupConfigType(nodeType, &resp.Diagnostics)
+			if !plan.StartupConfig.IsNull() {
+				checkStartupConfigType(nodeType, &resp.Diagnostics)
+			}
+			if !plan.PrivateConfig.IsNull() {
+				checkPrivateConfigType(nodeType, &resp.Diagnostics)
+			}
 		}
 		if resp.Diagnostics.HasError() {
 			return
@@ -491,6 +565,9 @@ func (r *nodeResource) Create(ctx context.Context, req resource.CreateRequest, r
 		}},
 		{"Error writing GNS3 node startup_config after create", func(n *gns3.Node) error {
 			return writeStartupConfig(ctx, r.client, n, plan.StartupConfig)
+		}},
+		{"Error writing GNS3 node private_config after create", func(n *gns3.Node) error {
+			return writePrivateConfig(ctx, r.client, n, plan.PrivateConfig)
 		}},
 	}
 	// The template endpoint takes only x, y, name and compute_id; apply the
@@ -544,6 +621,7 @@ func (m *nodeResourceModel) fill(ctx context.Context, c gns3.Client, n *gns3.Nod
 	m.fromAPI(n, diags)
 	m.Properties = readProperties(m.Properties, serverProperties(ctx, c, n, m.Properties, diags), diags)
 	m.StartupConfig = readStartupConfig(ctx, c, n, m.StartupConfig, diags)
+	m.PrivateConfig = readPrivateConfig(ctx, c, n, m.PrivateConfig, diags)
 	if m.StartOnCreate.IsNull() || m.StartOnCreate.IsUnknown() {
 		m.StartOnCreate = types.BoolValue(false) // after import
 	}
@@ -571,12 +649,20 @@ func (r *nodeResource) Update(ctx context.Context, req resource.UpdateRequest, r
 			}}}, true
 		},
 		// The file is rewritten in place; the node reads it at its next start.
-		afterRead: []nodeStep{{"Error writing GNS3 node startup_config", func(n *gns3.Node) error {
-			if plan.StartupConfig.Equal(state.StartupConfig) {
-				return nil
-			}
-			return writeStartupConfig(ctx, r.client, n, plan.StartupConfig)
-		}}},
+		afterRead: []nodeStep{
+			{"Error writing GNS3 node startup_config", func(n *gns3.Node) error {
+				if plan.StartupConfig.Equal(state.StartupConfig) {
+					return nil
+				}
+				return writeStartupConfig(ctx, r.client, n, plan.StartupConfig)
+			}},
+			{"Error writing GNS3 node private_config", func(n *gns3.Node) error {
+				if plan.PrivateConfig.Equal(state.PrivateConfig) {
+					return nil
+				}
+				return writePrivateConfig(ctx, r.client, n, plan.PrivateConfig)
+			}},
+		},
 		fill: func(n *gns3.Node) { plan.fromAPI(n, &resp.Diagnostics) },
 	})
 }

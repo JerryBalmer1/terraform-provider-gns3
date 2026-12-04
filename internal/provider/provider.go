@@ -233,6 +233,7 @@ func (p *gns3Provider) Resources(_ context.Context) []func() resource.Resource {
 		NewCloudResource,
 		NewQemuResource,
 		NewLinkResource,
+		NewDrawingResource,
 		NewImageResource,
 		NewTemplateResource,
 	}

@@ -1,0 +1,25 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/drawing/projectsprojectiddrawingsdrawingid.html",
+  "_notes": "PUT with only locked false: the first step of deleting a locked drawing.",
+  "request": {
+    "method": "PUT",
+    "path": "/v2/projects/c3cb9a7c-7311-48ed-80b1-e217c9f5b4eb/drawings/ed5c2fed-da73-4bda-8fb9-272906a65e85",
+    "body": {
+      "locked": false
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "drawing_id": "ed5c2fed-da73-4bda-8fb9-272906a65e85",
+      "locked": false,
+      "project_id": "c3cb9a7c-7311-48ed-80b1-e217c9f5b4eb",
+      "rotation": 180,
+      "svg": "<svg height=\"60\" width=\"200\"><text x=\"10\" y=\"35\">Core</text></svg>",
+      "x": 100,
+      "y": 40,
+      "z": 5
+    }
+  }
+}

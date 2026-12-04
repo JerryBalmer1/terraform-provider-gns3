@@ -6,12 +6,14 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -41,6 +43,11 @@ type linkResourceModel struct {
 	Filters   jsontypes.Normalized `tfsdk:"filters"`
 	LinkID    types.String         `tfsdk:"link_id"`
 	LinkType  types.String         `tfsdk:"link_type"`
+
+	Capturing        types.Bool   `tfsdk:"capturing"`
+	CaptureFileName  types.String `tfsdk:"capture_file_name"`
+	CaptureFilePath  types.String `tfsdk:"capture_file_path"`
+	CaptureComputeID types.String `tfsdk:"capture_compute_id"`
 }
 
 type linkEndModel struct {
@@ -81,6 +88,30 @@ func (r *linkResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"link_id": schema.StringAttribute{
 				Computed:            true,
 				MarkdownDescription: "Link UUID assigned by the server.",
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"capturing": schema.BoolAttribute{
+				Computed: true,
+				MarkdownDescription: "Whether a packet capture is running on the link. Read only: start and stop one with the " +
+					"`gns3_start_capture` and `gns3_stop_capture` actions. A capture started or stopped outside Terraform is " +
+					"picked up by the next refresh and never shows as a change to apply.",
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
+			"capture_file_name": schema.StringAttribute{
+				Computed: true,
+				MarkdownDescription: "Name of the capture file, `null` until a capture has been started. GNS3 keeps it after " +
+					"the capture stops. Read only.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"capture_file_path": schema.StringAttribute{
+				Computed: true,
+				MarkdownDescription: "Full path of the capture file, a path on the machine the GNS3 server runs on " +
+					"(`<project dir>/project-files/captures/<name>`). `null` until a capture has been started. Read only.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"capture_compute_id": schema.StringAttribute{
+				Computed:            true,
+				MarkdownDescription: "ID of the compute the capture runs on, `null` until a capture has been started. Read only.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"link_type": schema.StringAttribute{
@@ -191,6 +222,10 @@ func (m *linkResourceModel) fromAPI(l *gns3.Link) {
 	m.LinkType = types.StringValue(l.LinkType)
 	m.Suspend = types.BoolValue(l.Suspend)
 	m.Filters = filtersFromAPI(m.Filters, l.Filters)
+	m.Capturing = types.BoolValue(l.Capturing)
+	m.CaptureFileName = stringOrNull(l.CaptureFileName)
+	m.CaptureFilePath = stringOrNull(l.CaptureFilePath)
+	m.CaptureComputeID = stringOrNull(l.CaptureComputeID)
 	if !sameEnds(m.Nodes, l.Nodes) {
 		m.Nodes = make([]linkEndModel, len(l.Nodes))
 		for i, n := range l.Nodes {
@@ -201,6 +236,16 @@ func (m *linkResourceModel) fromAPI(l *gns3.Link) {
 			}
 		}
 	}
+}
+
+// captureState is the four capture attributes, for keeping them across fromAPI.
+func (m linkResourceModel) captureState() [4]attr.Value {
+	return [4]attr.Value{m.Capturing, m.CaptureFileName, m.CaptureFilePath, m.CaptureComputeID}
+}
+
+func (m *linkResourceModel) setCaptureState(v [4]attr.Value) {
+	m.Capturing, m.CaptureFileName = v[0].(types.Bool), v[1].(types.String)
+	m.CaptureFilePath, m.CaptureComputeID = v[2].(types.String), v[3].(types.String)
 }
 
 func filtersToAPI(v jsontypes.Normalized) json.RawMessage {
@@ -284,9 +329,14 @@ func (r *linkResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		resp.Diagnostics.AddError("Error updating GNS3 link", err.Error())
 		return
 	}
-	planned := plan.Filters
+	// The capture attributes keep their planned (refreshed) values: they are
+	// computed with UseStateForUnknown, and a capture started between the
+	// refresh and this call must not make the result differ from the plan.
+	// The next refresh reads the real state.
+	planned, capture := plan.Filters, plan.captureState()
 	plan.fromAPI(l)
 	plan.Filters = planned
+	plan.setCaptureState(capture)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	setLinkIdentity(ctx, resp.Identity, plan, &resp.Diagnostics)
 }

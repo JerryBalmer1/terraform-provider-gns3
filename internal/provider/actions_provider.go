@@ -26,6 +26,8 @@ func (p *gns3Provider) Actions(_ context.Context) []func() action.Action {
 		NewSuspendNodesAction,
 		NewReloadNodesAction,
 		NewSnapshotAction,
+		NewStartCaptureAction,
+		NewStopCaptureAction,
 	}
 }
 

@@ -159,3 +159,96 @@ func TestSnapshotActionAmbiguous(t *testing.T) {
 }
 
 func TestAccSnapshotAction(t *testing.T) { resource.Test(t, snapshotActionTestCase(accEnv(t))) }
+
+// snapshotDeleteConfig: like snapshotActionConfig, but changing the trigger's
+// input (after_update) deletes snapshot `del` instead of restoring one.
+// `extra` is spliced into the delete action.
+func snapshotDeleteConfig(project, input, snap, del, extra string) string {
+	return fmt.Sprintf(`
+resource "gns3_project" "test" {
+  name = %q
+}
+
+action "gns3_snapshot" "create" {
+  config {
+    project_id = gns3_project.test.project_id
+    name       = %q
+  }
+}
+
+action "gns3_snapshot" "delete" {
+  config {
+    project_id = gns3_project.test.project_id
+    name       = %q
+    delete     = true
+    %s
+  }
+}
+
+resource "terraform_data" "trigger" {
+  input = %q
+
+  lifecycle {
+    action_trigger {
+      events  = [after_create]
+      actions = [action.gns3_snapshot.create]
+    }
+    action_trigger {
+      events  = [after_update]
+      actions = [action.gns3_snapshot.delete]
+    }
+  }
+}
+`, project, snap, del, extra, input)
+}
+
+func snapshotDeleteTestCase(env testEnv) resource.TestCase {
+	project := acctest.RandomWithPrefix("tf-acc-snapdel")
+	return resource.TestCase{
+		ProtoV6ProviderFactories: protoV6Factories,
+		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_14_0)},
+		CheckDestroy:             env.checkGone("gns3_project"),
+		Steps: []resource.TestStep{
+			{
+				Config: env.providerBlock + snapshotDeleteConfig(project, "one", "snap1", "snap1", ""),
+				Check:  env.checkSnapshots("snap1"),
+			},
+			{
+				// The update deletes the one snapshot called snap1.
+				Config: env.providerBlock + snapshotDeleteConfig(project, "two", "snap1", "snap1", ""),
+				Check:  env.checkSnapshots(),
+			},
+			{
+				// Nothing is left to delete: the action fails, it does not pretend.
+				Config:      env.providerBlock + snapshotDeleteConfig(project, "three", "snap1", "snap1", ""),
+				ExpectError: regexp.MustCompile(`no\s+snapshot\s+named\s+"snap1",\s+so\s+there\s+is\s+nothing\s+to\s+delete`),
+			},
+		},
+	}
+}
+
+func TestSnapshotDeleteAction(t *testing.T) { resource.UnitTest(t, snapshotDeleteTestCase(unitEnv(t))) }
+func TestAccSnapshotDeleteAction(t *testing.T) {
+	resource.Test(t, snapshotDeleteTestCase(accEnv(t)))
+}
+
+// snapshotConflictTestCase: restore and delete together are refused at plan
+// time (nothing is applied, so nothing is destroyed afterwards).
+func snapshotConflictTestCase(env testEnv) resource.TestCase {
+	return resource.TestCase{
+		ProtoV6ProviderFactories: protoV6Factories,
+		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_14_0)},
+		Steps: []resource.TestStep{{
+			Config:      env.providerBlock + snapshotDeleteConfig("tf-unused", "one", "snap1", "snap1", "restore = true"),
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`restore\s+and\s+delete\s+conflict`),
+		}},
+	}
+}
+
+func TestSnapshotRestoreDeleteConflict(t *testing.T) {
+	resource.UnitTest(t, snapshotConflictTestCase(unitEnv(t)))
+}
+func TestAccSnapshotRestoreDeleteConflict(t *testing.T) {
+	resource.Test(t, snapshotConflictTestCase(accEnv(t)))
+}

@@ -1,0 +1,6 @@
+{
+  "name": "capture-on-link",
+  "description": "Two linked VPCS nodes started by gns3_start_nodes, a packet capture started on the link by gns3_start_capture, checked through the API, then stopped by invoking gns3_stop_capture.",
+  "requires": ["server"],
+  "minVersion": "0.4.0"
+}

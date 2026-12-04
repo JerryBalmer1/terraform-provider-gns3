@@ -44,6 +44,7 @@ type fakeGNS3 struct {
 	created   map[string]int64            // node_id or link_id -> creation sequence, for list order
 	snapshots map[string][]map[string]any // project_id -> snapshots, in creation order
 	restored  map[string][]string         // project_id -> names of restored snapshots, in order
+	drawings  map[string]map[string]any   // drawing_id -> drawing
 
 	// lockedDeletes is how many project DELETEs still fail with the 409 a
 	// Windows server returns while an emulator holds a project file open.
@@ -85,7 +86,7 @@ func newFakeGNS3(t *testing.T) *fakeGNS3 {
 		links: map[string]map[string]any{}, files: map[string]map[string]string{}, console: 5000,
 		images: map[string]map[string][]byte{"qemu": {}, "dynamips": {}}, templates: map[string]map[string]any{},
 		created: map[string]int64{}, snapshots: map[string][]map[string]any{}, restored: map[string][]string{},
-		openCalls: map[string]int{},
+		openCalls: map[string]int{}, drawings: map[string]map[string]any{},
 	}
 	for _, tpl := range fakeTemplates {
 		f.templates[tpl["template_id"].(string)] = maps.Clone(tpl)
@@ -246,6 +247,7 @@ func newFakeGNS3(t *testing.T) *fakeGNS3 {
 		f.snapshots[pid] = slices.DeleteFunc(f.snapshots[pid], func(o map[string]any) bool { return o["snapshot_id"] == s["snapshot_id"] })
 		w.WriteHeader(204)
 	}))
+	f.registerCaptureAndDrawings(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("fake GNS3: unhandled %s %s", r.Method, r.URL.Path)
 		fail(w, 404, "no route for %s %s", r.Method, r.URL.Path)
@@ -517,6 +519,11 @@ func (f *fakeGNS3) deleteProject(w http.ResponseWriter, _ *http.Request, p map[s
 	for lid, l := range f.links {
 		if l["project_id"] == id {
 			delete(f.links, lid)
+		}
+	}
+	for did, d := range f.drawings {
+		if d["project_id"] == id {
+			delete(f.drawings, did)
 		}
 	}
 	delete(f.projects, id)
@@ -798,6 +805,7 @@ func (f *fakeGNS3) createLink(w http.ResponseWriter, r *http.Request, p map[stri
 	l := map[string]any{
 		"link_id": newUUID(), "project_id": p["project_id"], "link_type": "ethernet", "nodes": ends,
 		"filters": filters, "suspend": suspend, "capturing": false,
+		"capture_file_name": nil, "capture_file_path": nil, "capture_compute_id": nil,
 	}
 	f.track(l["link_id"].(string))
 	f.links[l["link_id"].(string)] = l

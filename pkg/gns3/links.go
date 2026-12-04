@@ -13,6 +13,8 @@ type LinksAPI interface {
 	CreateLink(ctx context.Context, projectID string, req LinkCreateRequest) (*Link, error)
 	UpdateLink(ctx context.Context, projectID, linkID string, req LinkUpdateRequest) (*Link, error)
 	DeleteLink(ctx context.Context, projectID, linkID string) error
+	StartCapture(ctx context.Context, projectID, linkID string, req CaptureStartRequest) (*Link, error)
+	StopCapture(ctx context.Context, projectID, linkID string) (*Link, error)
 }
 
 // Link is the subset of the link object the provider manages.
@@ -23,6 +25,14 @@ type Link struct {
 	Nodes     []LinkNode      `json:"nodes"`
 	Suspend   bool            `json:"suspend"`
 	Filters   json.RawMessage `json:"filters"`
+
+	// Capture state, read only. Idle links report false and null; a stopped
+	// capture keeps its file name and path (docs/api-drift.md, "Packet
+	// capture, drawings and the dynamips private config (2.2.61)").
+	Capturing        bool    `json:"capturing"`
+	CaptureFileName  *string `json:"capture_file_name"`
+	CaptureFilePath  *string `json:"capture_file_path"` // a path on the server host
+	CaptureComputeID *string `json:"capture_compute_id"`
 }
 
 // LinkNode is one end of a link.
@@ -45,6 +55,16 @@ type LinkUpdateRequest struct {
 	Suspend *bool           `json:"suspend,omitempty"`
 	Filters json.RawMessage `json:"filters,omitempty"`
 }
+
+// CaptureStartRequest is the POST .../links/{link_id}/start_capture body. Both
+// fields are optional; DataLinkType is one of CaptureDataLinkTypes.
+type CaptureStartRequest struct {
+	CaptureFileName string `json:"capture_file_name,omitempty"`
+	DataLinkType    string `json:"data_link_type,omitempty"`
+}
+
+// CaptureDataLinkTypes is the data_link_type enum of start_capture.
+var CaptureDataLinkTypes = []string{"DLT_ATM_RFC1483", "DLT_EN10MB", "DLT_FRELAY", "DLT_C_HDLC", "DLT_PPP_SERIAL"}
 
 func linksPath(projectID string) string {
 	return "/v2/projects/" + pathEscape(projectID) + "/links"
@@ -98,4 +118,29 @@ func (c *v2Client) UpdateLink(ctx context.Context, projectID, linkID string, req
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkid.html
 func (c *v2Client) DeleteLink(ctx context.Context, projectID, linkID string) error {
 	return c.do(ctx, http.MethodDelete, linkPath(projectID, linkID), nil, nil)
+}
+
+// StartCapture is POST /v2/projects/{project_id}/links/{link_id}/start_capture
+// (201, the link). 2.2.61 answers 409 "Cannot capture because there is no
+// running device on this link" while no node on the link is started, and 409
+// "Packet capture is already active on port 0" on a second start.
+// https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkidstartcapture.html
+func (c *v2Client) StartCapture(ctx context.Context, projectID, linkID string, req CaptureStartRequest) (*Link, error) {
+	var out Link
+	if err := c.do(ctx, http.MethodPost, linkPath(projectID, linkID)+"/start_capture", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// StopCapture is POST /v2/projects/{project_id}/links/{link_id}/stop_capture
+// (201, the link). 2.2.61 answers 201 for a link that is not capturing too, and
+// keeps capture_file_name and capture_file_path on the link.
+// https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkidstopcapture.html
+func (c *v2Client) StopCapture(ctx context.Context, projectID, linkID string) (*Link, error) {
+	var out Link
+	if err := c.do(ctx, http.MethodPost, linkPath(projectID, linkID)+"/stop_capture", struct{}{}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }

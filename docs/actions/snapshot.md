@@ -3,13 +3,13 @@
 page_title: "gns3_snapshot Action - gns3"
 subcategory: ""
 description: |-
-  Creates a snapshot of a GNS3 project, or restores one by name. With restore = false (the default) it calls POST /v2/projects/{project_id}/snapshots with name. With restore = true it lists the project's snapshots, picks the one called name and calls POST /v2/projects/{project_id}/snapshots/{snapshot_id}/restore; it fails when no snapshot or more than one snapshot has that name. The action changes no state and has no outputs.
+  Creates a snapshot of a GNS3 project, or restores or deletes one by name. With restore and delete both false (the default) it calls POST /v2/projects/{project_id}/snapshots with name. With restore = true it lists the project's snapshots, picks the one called name and calls POST /v2/projects/{project_id}/snapshots/{snapshot_id}/restore. With delete = true it picks the snapshot the same way and calls DELETE /v2/projects/{project_id}/snapshots/{snapshot_id}. Restore and delete fail when no snapshot or more than one snapshot has that name. The action changes no state and has no outputs.
   Actions need Terraform 1.14 or later. Invoke it from a resource's lifecycle { action_trigger { ... } } block or with terraform apply -invoke=action.gns3_snapshot.<name>.
 ---
 
 # gns3_snapshot (Action)
 
-Creates a snapshot of a GNS3 project, or restores one by name. With `restore = false` (the default) it calls `POST /v2/projects/{project_id}/snapshots` with `name`. With `restore = true` it lists the project's snapshots, picks the one called `name` and calls `POST /v2/projects/{project_id}/snapshots/{snapshot_id}/restore`; it fails when no snapshot or more than one snapshot has that name. The action changes no state and has no outputs.
+Creates a snapshot of a GNS3 project, or restores or deletes one by name. With `restore` and `delete` both false (the default) it calls `POST /v2/projects/{project_id}/snapshots` with `name`. With `restore = true` it lists the project's snapshots, picks the one called `name` and calls `POST /v2/projects/{project_id}/snapshots/{snapshot_id}/restore`. With `delete = true` it picks the snapshot the same way and calls `DELETE /v2/projects/{project_id}/snapshots/{snapshot_id}`. Restore and delete fail when no snapshot or more than one snapshot has that name. The action changes no state and has no outputs.
 
 Actions need Terraform 1.14 or later. Invoke it from a resource's `lifecycle { action_trigger { ... } }` block or with `terraform apply -invoke=action.gns3_snapshot.<name>`.
 
@@ -62,9 +62,10 @@ action "gns3_snapshot" "restore_baseline" {
 
 ### Required
 
-- `name` (String) Snapshot name. GNS3 does not require names to be unique, but a restore needs exactly one snapshot with this name.
-- `project_id` (String) ID of the project to snapshot or restore. A closed project is opened first when the provider's `open_closed_projects` is true (the default) and the project's `auto_start` is false.
+- `name` (String) Snapshot name. GNS3 does not require names to be unique, but a restore or delete needs exactly one snapshot with this name.
+- `project_id` (String) ID of the project to snapshot, restore or delete from. A closed project is opened first when the provider's `open_closed_projects` is true (the default) and the project's `auto_start` is false.
 
 ### Optional
 
-- `restore` (Boolean) `false` (default) creates a snapshot called `name`. `true` restores the existing snapshot called `name`, replacing the project's current topology. On GNS3 2.2.61 a restore leaves every node stopped (node IDs are kept); start them again with `gns3_start_nodes`.
+- `delete` (Boolean) `false` (default) does not delete. `true` deletes the one snapshot called `name`; it is an error when there is none or more than one, so a repeated run fails once the snapshot is gone. Cannot be combined with `restore = true`.
+- `restore` (Boolean) `false` (default) does not restore. `true` restores the existing snapshot called `name`, replacing the project's current topology. On GNS3 2.2.61 a restore leaves every node stopped (node IDs are kept); start them again with `gns3_start_nodes`. Cannot be combined with `delete = true`.

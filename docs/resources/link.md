@@ -70,6 +70,10 @@ resource "gns3_link" "pc1_pc2" {
 
 ### Read-Only
 
+- `capture_compute_id` (String) ID of the compute the capture runs on, `null` until a capture has been started. Read only.
+- `capture_file_name` (String) Name of the capture file, `null` until a capture has been started. GNS3 keeps it after the capture stops. Read only.
+- `capture_file_path` (String) Full path of the capture file, a path on the machine the GNS3 server runs on (`<project dir>/project-files/captures/<name>`). `null` until a capture has been started. Read only.
+- `capturing` (Boolean) Whether a packet capture is running on the link. Read only: start and stop one with the `gns3_start_capture` and `gns3_stop_capture` actions. A capture started or stopped outside Terraform is picked up by the next refresh and never shows as a change to apply.
 - `link_id` (String) Link UUID assigned by the server.
 - `link_type` (String) `ethernet` or `serial`, set by the server from the ports.
 

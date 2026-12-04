@@ -79,6 +79,7 @@ A value set in the provider block wins over its environment variable, and the en
 | Resource | `gns3_project` | [docs/resources/project.md](docs/resources/project.md) |
 | Resource | `gns3_node` | [docs/resources/node.md](docs/resources/node.md) |
 | Resource | `gns3_link` | [docs/resources/link.md](docs/resources/link.md) |
+| Resource | `gns3_drawing` | [docs/resources/drawing.md](docs/resources/drawing.md) |
 | Resource | `gns3_image` | [docs/resources/image.md](docs/resources/image.md) |
 | Resource | `gns3_template` | [docs/resources/template.md](docs/resources/template.md) |
 | Data source | `gns3_template` | [docs/data-sources/template.md](docs/data-sources/template.md) |
@@ -91,6 +92,8 @@ A value set in the provider block wins over its environment variable, and the en
 | Action | `gns3_suspend_nodes` | [docs/actions/suspend_nodes.md](docs/actions/suspend_nodes.md) |
 | Action | `gns3_reload_nodes` | [docs/actions/reload_nodes.md](docs/actions/reload_nodes.md) |
 | Action | `gns3_snapshot` | [docs/actions/snapshot.md](docs/actions/snapshot.md) |
+| Action | `gns3_start_capture` | [docs/actions/start_capture.md](docs/actions/start_capture.md) |
+| Action | `gns3_stop_capture` | [docs/actions/stop_capture.md](docs/actions/stop_capture.md) |
 | List resource | `gns3_project` | [docs/list-resources/project.md](docs/list-resources/project.md) |
 | List resource | `gns3_node` | [docs/list-resources/node.md](docs/list-resources/node.md) |
 | List resource | `gns3_template` | [docs/list-resources/template.md](docs/list-resources/template.md) |
@@ -181,7 +184,10 @@ Run an action on demand with `terraform apply -invoke=action.gns3_start_nodes.al
 - A VPCS node's `startup_script` is written to and read from its `startup.vpc` file, not sent as a property: GNS3 2.2 rejects it in node updates (see [docs/api-drift.md](docs/api-drift.md)).
 - Destroying a project retries for up to 15 seconds while a Windows server reports "Cannot delete project directory … being used by another process", which happens when a just-deleted node's emulator has not exited yet.
 - `start_on_create` covers the first start only. After that, the `gns3_start_nodes`, `gns3_stop_nodes`, `gns3_suspend_nodes` and `gns3_reload_nodes` actions (Terraform 1.14+) handle power state, run from a resource's `lifecycle { action_trigger { ... } }` block or with `terraform apply -invoke=action.<type>.<name>`.
-- `gns3_snapshot` creates a snapshot called `name`, or with `restore = true` restores the one snapshot with that name. On GNS3 2.2.61 a restore leaves every node stopped; start them again with `gns3_start_nodes`.
+- `gns3_snapshot` creates a snapshot called `name`, with `restore = true` restores the one snapshot with that name, or with `delete = true` deletes it (`restore` and `delete` cannot be combined; both fail when no snapshot or more than one has that name). On GNS3 2.2.61 a restore leaves every node stopped; start them again with `gns3_start_nodes`.
+- `gns3_start_capture` and `gns3_stop_capture` (Terraform 1.14+) start and stop a packet capture on a `gns3_link`. **A device on the link must be running**: GNS3 answers 409 "Cannot capture because there is no running device on this link" while both ends are stopped, and the start action passes that error through with a line telling you to run `gns3_start_nodes` first; it never starts nodes itself. Stopping is idempotent. `gns3_link` reports `capturing`, `capture_file_name`, `capture_file_path` (a path on the GNS3 server's host) and `capture_compute_id` as read-only attributes that never show as a change, whether a capture is running or not.
+- `gns3_drawing` manages an SVG shape or label on the canvas (`svg`, `x`, `y`, `z`, `rotation`, `locked`). `svg` must be SVG: GNS3 replaces anything else with `<svg></svg>`, so the provider refuses it at plan time. Destroying a locked drawing unlocks it first, because GNS3 will not delete a locked one.
+- `private_config` on `gns3_node` (dynamips only, marked sensitive) is written to the router's `configs/i<dynamips_id>_private-config.cfg` like `startup_config` is to its startup file, and refused at plan time on every other node type.
 - `ports` is read back from the server after create, so `gns3_link` can reference `gns3_node.x.ports[n]`.
 - `gns3_image` uploads a qemu, iou or dynamips image from `source_url` or `source_path`, checking `md5sum` first when it is set. **Destroying it leaves the file on the compute**: GNS3 2.2 has no API to delete images, so destroy only removes it from state and warns. A file of the same name with different content is never overwritten at create. Docker images are not covered; GNS3 pulls them itself.
 - `gns3_template` manages a user template; its type-specific fields go in `properties` as JSON. GNS3 2.2 does not check those in an update, so the provider tries a change on a throwaway template first. Built-in templates stay with the `gns3_template` data source. To start a lab of your own, copy [lab-template/](lab-template/README.md).
@@ -280,7 +286,6 @@ fmt.Println(v.Version)
 
 | Feature | Why |
 |---|---|
-| `gns3_drawing` | Not needed for topology. Drawings are SVG blobs with their own endpoints. |
 | Typed resources for docker, iou and vpcs | `gns3_node` covers these types for now. Docker and IOU nodes need a Linux compute (GNS3 2.2 runs docker containers and IOU images only there), so they wait until one is available to probe and test against; vpcs is next. |
 | Project export/import | These are file transfers (`/export`, `/import` stream a .gns3project archive), not resources. |
 | GNS3 3.x / v3 API | The client interface (`gns3.Client`) is version-neutral and `token` is already in the provider schema. A v3 implementation (JWT auth, `/v3/...`) would be a second type behind the same interface. This release talks only to v2. |

@@ -107,6 +107,8 @@ func (e testEnv) checkGone(resourceType string) resource.TestCheckFunc {
 				_, err = e.client.GetNode(ctx, a["project_id"], a["node_id"])
 			case "gns3_link":
 				_, err = e.client.GetLink(ctx, a["project_id"], a["link_id"])
+			case "gns3_drawing":
+				_, err = e.client.GetDrawing(ctx, a["project_id"], a["drawing_id"])
 			case "gns3_template":
 				_, err = e.client.GetTemplate(ctx, a["template_id"])
 			}

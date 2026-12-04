@@ -1,0 +1,20 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkidstartcapture.html",
+  "_notes": "Not in the docs sample (which shows a 201). 2.2.61 refuses with this 409 while no node on the link is running; both VPCS nodes were stopped here.",
+  "request": {
+    "method": "POST",
+    "path": "/v2/projects/c3cb9a7c-7311-48ed-80b1-e217c9f5b4eb/links/669c6c45-5db8-417d-9d6c-b7d7857a5c15/start_capture",
+    "body": {
+      "capture_file_name": "tf-fixture.pcap",
+      "data_link_type": "DLT_EN10MB"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "message": "Cannot capture because there is no running device on this link",
+      "status": 409
+    }
+  }
+}
