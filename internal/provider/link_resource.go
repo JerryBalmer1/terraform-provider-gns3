@@ -241,7 +241,11 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 	projectID, linkID := state.ProjectID.ValueString(), state.LinkID.ValueString()
-	l, err := r.client.GetLink(ctx, projectID, linkID)
+	var l *gns3.Link
+	err := openerOf(r.client).retry(ctx, projectID, "link "+linkID, &resp.Diagnostics, func() (e error) {
+		l, e = r.client.GetLink(ctx, projectID, linkID)
+		return e
+	})
 	if gns3.IsNotFound(err) {
 		if explainMissing(ctx, r.client, projectID, "link "+linkID, &resp.Diagnostics) {
 			resp.State.RemoveResource(ctx)
@@ -268,8 +272,13 @@ func (r *linkResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	if filters == nil && !state.Filters.IsNull() {
 		filters = json.RawMessage("{}") // removed from config: clear on the server
 	}
-	l, err := r.client.UpdateLink(ctx, state.ProjectID.ValueString(), state.LinkID.ValueString(), gns3.LinkUpdateRequest{
-		Suspend: knownBool(plan.Suspend), Filters: filters,
+	projectID, linkID := state.ProjectID.ValueString(), state.LinkID.ValueString()
+	var l *gns3.Link
+	err := openerOf(r.client).retry(ctx, projectID, "link "+linkID, &resp.Diagnostics, func() (e error) {
+		l, e = r.client.UpdateLink(ctx, projectID, linkID, gns3.LinkUpdateRequest{
+			Suspend: knownBool(plan.Suspend), Filters: filters,
+		})
+		return e
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating GNS3 link", err.Error())
@@ -288,7 +297,10 @@ func (r *linkResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	err := r.client.DeleteLink(ctx, state.ProjectID.ValueString(), state.LinkID.ValueString())
+	projectID, linkID := state.ProjectID.ValueString(), state.LinkID.ValueString()
+	err := openerOf(r.client).retry(ctx, projectID, "link "+linkID, &resp.Diagnostics, func() error {
+		return r.client.DeleteLink(ctx, projectID, linkID)
+	})
 	if err != nil && !gns3.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting GNS3 link", err.Error())
 	}

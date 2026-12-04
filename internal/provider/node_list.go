@@ -24,7 +24,8 @@ type nodeListConfigModel struct {
 func (r *nodeResource) ListResourceConfigSchema(_ context.Context, _ list.ListResourceSchemaRequest, resp *list.ListResourceSchemaResponse) {
 	resp.Schema = listschema.Schema{
 		MarkdownDescription: "Lists the nodes of one GNS3 project (`GET /v2/projects/{project_id}/nodes`). " +
-			"The project must be open: GNS3 does not report the nodes of a closed project. " +
+			"The project may be open or closed: GNS3 2.2.61 lists a closed project's nodes too, but without a `status`, so `status` is empty for them. " +
+			"This list never opens a project; `open_closed_projects` applies to reading, updating and deleting a `gns3_node`, not to listing. " +
 			"With resources included, `properties` and `startup_config` are null, as after `terraform import`.",
 		Attributes: map[string]listschema.Attribute{
 			"project_id": listschema.StringAttribute{

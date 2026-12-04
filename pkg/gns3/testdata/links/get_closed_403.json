@@ -1,0 +1,16 @@
+{
+  "_header": "recorded from GNS3 2.2.61 on 2026-12-04",
+  "_source": "https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkid.html",
+  "_notes": "Not in the docs: on a closed project every single-link call answers 403 \"The project is not opened\", whether or not the link exists (docs/api-drift.md, \"Closed projects (2.2.61)\").",
+  "request": {
+    "method": "GET",
+    "path": "/v2/projects/4e0b7e4b-f6c4-4644-9de7-3297d37eb6d3/links/cceca990-98fe-4133-81d5-c4b6d4e4dec6"
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "message": "The project is not opened",
+      "status": 403
+    }
+  }
+}

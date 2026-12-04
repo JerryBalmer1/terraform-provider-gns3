@@ -63,7 +63,7 @@ action "gns3_snapshot" "restore_baseline" {
 ### Required
 
 - `name` (String) Snapshot name. GNS3 does not require names to be unique, but a restore needs exactly one snapshot with this name.
-- `project_id` (String) ID of the project to snapshot or restore.
+- `project_id` (String) ID of the project to snapshot or restore. A closed project is opened first when the provider's `open_closed_projects` is true (the default) and the project's `auto_start` is false.
 
 ### Optional
 

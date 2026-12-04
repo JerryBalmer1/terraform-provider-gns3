@@ -51,6 +51,7 @@ type providerModel struct {
 	Password           types.String `tfsdk:"password"`
 	Token              types.String `tfsdk:"token"`
 	InsecureSkipVerify types.Bool   `tfsdk:"insecure_skip_verify"`
+	OpenClosedProjects types.Bool   `tfsdk:"open_closed_projects"`
 }
 
 func (p *gns3Provider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
@@ -64,6 +65,7 @@ func (p *gns3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 			"This release talks to GNS3 server 2.2.x over the v2 API (`/v2/...`). " +
 			"It also provides actions for node power state (start, stop, suspend, reload) and snapshots (Terraform 1.14+), " +
 			"list resources for `terraform query` (Terraform 1.14+), and the functions `console_address` and `node_name` (Terraform 1.8+); resource identity needs Terraform 1.12+. " +
+			"A closed project hides its nodes and links from the API, so by default the provider opens a closed project (unless its `auto_start` is true) when a node, link or action needs it; see `open_closed_projects`. " +
 			"Each argument falls back to its environment variable, then to its default.",
 		Attributes: map[string]schema.Attribute{
 			"host": schema.StringAttribute{
@@ -97,6 +99,14 @@ func (p *gns3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 			"insecure_skip_verify": schema.BoolAttribute{
 				Optional:            true,
 				MarkdownDescription: "Skip TLS certificate verification when `scheme` is `https`. Default `false`.",
+			},
+			"open_closed_projects": schema.BoolAttribute{
+				Optional: true,
+				MarkdownDescription: "Open a closed project when a read, update or delete of a `gns3_node` or `gns3_link`, or a node or snapshot action, needs it. " +
+					"GNS3 2.2.61 refuses every call on a node or link of a closed project (HTTP 403 `The project is not opened`), so without this a `terraform plan` fails on a closed project. " +
+					"Default `true`. The provider never opens a project whose `auto_start` is `true`, because opening it starts all of its nodes and a plan must not boot a lab; those fail with an error that says how to proceed. " +
+					"Each project opened this way adds one warning to the plan output. `false` never opens a project and keeps the plain error. " +
+					"`gns3_project` itself never opens anything: its `status` shows what the server reports.",
 			},
 		},
 	}
@@ -185,6 +195,16 @@ func (p *gns3Provider) Configure(ctx context.Context, req provider.ConfigureRequ
 				"(GNS3 server 2.2.x), which uses username and password, so the token is not sent.")
 	}
 
+	openClosed := true
+	switch {
+	case m.OpenClosedProjects.IsUnknown():
+		resp.Diagnostics.AddAttributeError(path.Root("open_closed_projects"), "Unknown GNS3 provider argument",
+			"open_closed_projects is not known until apply. Set it to a literal.")
+		return
+	case !m.OpenClosedProjects.IsNull():
+		openClosed = m.OpenClosedProjects.ValueBool()
+	}
+
 	c := p.newClient(cfg)
 	v, err := c.GetVersion(ctx)
 	if err != nil {
@@ -196,11 +216,12 @@ func (p *gns3Provider) Configure(ctx context.Context, req provider.ConfigureRequ
 		resp.Diagnostics.AddWarning("Untested GNS3 server version",
 			fmt.Sprintf("%s reports GNS3 %s. This provider release was built against GNS3 server 2.2.52 (API v2).", cfg.BaseURL(), v.Version))
 	}
-	resp.ResourceData = c
-	resp.DataSourceData = c
+	data := &providerClient{Client: c, opener: newProjectOpener(c, openClosed)}
+	resp.ResourceData = data
+	resp.DataSourceData = data
 	// Actions, list resources and functions: see actions_provider.go, list_provider.go and functions_provider.go.
-	resp.ActionData = c
-	resp.ListResourceData = c
+	resp.ActionData = data
+	resp.ListResourceData = data
 }
 
 func (p *gns3Provider) Resources(_ context.Context) []func() resource.Resource {
@@ -263,7 +284,7 @@ func explainMissing(ctx context.Context, c gns3.Client, projectID, what string, 
 	if p.Status == "closed" {
 		diags.AddError(fmt.Sprintf("GNS3 project %s is closed", projectID),
 			fmt.Sprintf("The %s could not be read because project %q (%s) is closed. Open it in GNS3, "+
-				"or set auto_open = true on the gns3_project so it opens when the server starts.", what, p.Name, projectID))
+				"or set open_closed_projects = true on the provider so it opens the project itself.", what, p.Name, projectID))
 		return false
 	}
 	return true

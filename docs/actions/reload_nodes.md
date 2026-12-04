@@ -65,7 +65,7 @@ action "gns3_reload_nodes" "pc1" {
 
 ### Required
 
-- `project_id` (String) ID of the project whose nodes to reload. The project must be open.
+- `project_id` (String) ID of the project whose nodes to reload. The project must be open; a closed project is opened first when the provider's `open_closed_projects` is true (the default) and the project's `auto_start` is false.
 
 ### Optional
 

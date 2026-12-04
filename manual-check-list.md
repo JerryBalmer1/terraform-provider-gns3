@@ -426,3 +426,81 @@ Pop-Location; Remove-Item -Recurse -Force $d
 Expect: the first apply plans `gns3_template.check` with `properties = jsonencode({ console_type = "none" })`, `compute_id = "local"` and the other attributes known after apply, and ends `Apply complete! Resources: 1 added, 0 changed, 0 destroyed.`, then `console_type on the server: none`. The second apply shows `~ console_type = "none" -> "telnet"` as an in-place update and ends `Resources: 0 added, 1 changed, 0 destroyed.`, then `console_type on the server: telnet`. The import fails with `Error: Built-in GNS3 template` ("Template \"VPCS\" (19021f99-e36f-394d-b4a1-8aaa902ab9cc) ships with GNS3 and cannot be managed by gns3_template: GNS3 refuses to delete it (HTTP 409). …"). Destroy shows `category = "guest"`, `default_name_format = "PC{0}"` and `symbol = ":/symbols/vpcs_guest.svg"` filled in by the server and ends `Destroy complete! Resources: 1 destroyed.` The last line is `template left after destroy: False`. Every apply and the destroy also print the "Resource targeting is in effect" warnings, because `-target` keeps the built-in block out of them (seen 2026-10-16 against GNS3 2.2.61).
 
 Tests: "TestTemplateResourceVpcs", "TestAccTemplateResourceVpcs", "TestTemplateResourceQemu", "TestAccTemplateResourceQemu", "TestDeleteBuiltinTemplate"
+
+### 1.13 Closed project: terraform plan opens it (open_closed_projects)
+
+Applies a project with two linked VPCS nodes, closes the project through the API (as closing it in the GUI or restarting the server would), and plans. With the default `open_closed_projects = true` the plan must succeed with no changes, warn that it opened the project, and leave it opened. Then it closes the project again and plans with `open_closed_projects = false`, which must fail with the server's 403 and leave the project closed. Needs a GNS3 2.2 server on 127.0.0.1:3080 (or `GNS3_HOST`/`GNS3_PORT`).
+
+```powershell
+Set-Location 'C:\__Code\terraform-provider-gns3'
+go install .
+$bin = go env GOBIN; if (-not $bin) { $bin = Join-Path (go env GOPATH) 'bin' }
+$env:TF_CLI_CONFIG_FILE = Join-Path $env:TEMP 'gns3-dev.tfrc'
+@"
+provider_installation {
+  dev_overrides {
+    "JerryBalmer1/gns3" = "$($bin -replace '\', '/')"
+  }
+  direct {}
+}
+"@ | Set-Content -Path $env:TF_CLI_CONFIG_FILE -Encoding ascii
+$gns3 = "http://$(if ($env:GNS3_HOST) { $env:GNS3_HOST } else { '127.0.0.1' }):$(if ($env:GNS3_PORT) { $env:GNS3_PORT } else { 3080 })"
+$d = Join-Path $env:TEMP 'gns3-check-1.13'; New-Item -ItemType Directory -Force $d | Out-Null
+function Write-Check($Provider) {
+@"
+$Provider
+
+resource "gns3_project" "check" {
+  name = "tf-check-closed"
+}
+
+resource "gns3_node" "pc1" {
+  project_id = gns3_project.check.project_id
+  node_type  = "vpcs"
+  compute_id = "local"
+  name       = "PC1"
+}
+
+resource "gns3_node" "pc2" {
+  project_id = gns3_project.check.project_id
+  node_type  = "vpcs"
+  compute_id = "local"
+  name       = "PC2"
+  x          = 200
+}
+
+resource "gns3_link" "check" {
+  project_id = gns3_project.check.project_id
+  node {
+    node_id        = gns3_node.pc1.node_id
+    adapter_number = gns3_node.pc1.ports[0].adapter_number
+    port_number    = gns3_node.pc1.ports[0].port_number
+  }
+  node {
+    node_id        = gns3_node.pc2.node_id
+    adapter_number = gns3_node.pc2.ports[0].adapter_number
+    port_number    = gns3_node.pc2.ports[0].port_number
+  }
+}
+"@ | Set-Content -Path (Join-Path $d 'main.tf') -Encoding ascii
+}
+Push-Location $d
+Write-Check 'provider "gns3" {}'
+terraform apply -auto-approve
+$id = (terraform state show -no-color gns3_project.check | Select-String 'project_id\s+=\s+"([^"]+)"').Matches[0].Groups[1].Value
+Invoke-RestMethod "$gns3/v2/projects/$id/close" -Method Post | Out-Null
+"status after close: " + (Invoke-RestMethod "$gns3/v2/projects/$id").status
+terraform plan
+"status after plan: " + (Invoke-RestMethod "$gns3/v2/projects/$id").status
+Invoke-RestMethod "$gns3/v2/projects/$id/close" -Method Post | Out-Null
+Write-Check 'provider "gns3" { open_closed_projects = false }'
+terraform plan
+"status after plan with the flag off: " + (Invoke-RestMethod "$gns3/v2/projects/$id").status
+Invoke-RestMethod "$gns3/v2/projects/$id/open" -Method Post | Out-Null
+terraform destroy -auto-approve
+Pop-Location; Remove-Item -Recurse -Force $d
+```
+
+Expect (not yet seen: needs a GNS3 server): the apply ends `Apply complete! Resources: 4 added, 0 changed, 0 destroyed.`, then `status after close: closed`. The first plan refreshes `gns3_node.pc1`, `gns3_node.pc2` and `gns3_link.check`, prints `No changes. Your infrastructure matches the configuration.` and a warning `Opened closed GNS3 project tf-check-closed` that names the project and says its nodes were not started, then `status after plan: opened`. The second plan fails with `Error reading GNS3 node` / `returned HTTP 403: The project is not opened` (once per node and link), then `status after plan with the flag off: closed`. Destroy ends `Destroy complete! Resources: 4 destroyed.` (checked on 2.2.61 by `Invoke-Build Gns3Range -Dev -Scenario closed-project-refresh` only for the first plan).
+
+Tests: "TestClosedProjectRefresh", "TestAccClosedProjectRefresh", "TestClosedProjectFlagOff", "TestAccClosedProjectFlagOff", "TestClosedProjectOpener", "TestAccClosedProjectOpener"

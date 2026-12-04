@@ -3,12 +3,12 @@
 page_title: "gns3_node List Resource - gns3"
 subcategory: ""
 description: |-
-  Lists the nodes of one GNS3 project (GET /v2/projects/{project_id}/nodes). The project must be open: GNS3 does not report the nodes of a closed project. With resources included, properties and startup_config are null, as after terraform import.
+  Lists the nodes of one GNS3 project (GET /v2/projects/{project_id}/nodes). The project may be open or closed: GNS3 2.2.61 lists a closed project's nodes too, but without a status, so status is empty for them. This list never opens a project; open_closed_projects applies to reading, updating and deleting a gns3_node, not to listing. With resources included, properties and startup_config are null, as after terraform import.
 ---
 
 # gns3_node (List Resource)
 
-Lists the nodes of one GNS3 project (`GET /v2/projects/{project_id}/nodes`). The project must be open: GNS3 does not report the nodes of a closed project. With resources included, `properties` and `startup_config` are null, as after `terraform import`.
+Lists the nodes of one GNS3 project (`GET /v2/projects/{project_id}/nodes`). The project may be open or closed: GNS3 2.2.61 lists a closed project's nodes too, but without a `status`, so `status` is empty for them. This list never opens a project; `open_closed_projects` applies to reading, updating and deleting a `gns3_node`, not to listing. With resources included, `properties` and `startup_config` are null, as after `terraform import`.
 
 ## Example Usage
 

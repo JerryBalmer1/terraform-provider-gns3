@@ -31,8 +31,11 @@ var protoV6Factories = map[string]func() (tfprotov6.ProviderServer, error){
 // Both run the same steps.
 type testEnv struct {
 	providerBlock string
-	client        gns3.Client
-	fake          *fakeGNS3 // nil against a live server
+	// providerWith is the provider block with extra arguments; a live run
+	// still takes host and port from the GNS3_* environment variables.
+	providerWith func(extra string) string
+	client       gns3.Client
+	fake         *fakeGNS3 // nil against a live server
 }
 
 func unitEnv(t *testing.T) testEnv {
@@ -42,6 +45,7 @@ func unitEnv(t *testing.T) testEnv {
 	port, _ := strconv.ParseInt(u.Port(), 10, 64)
 	return testEnv{
 		providerBlock: f.providerBlock(),
+		providerWith:  f.providerBlockWith,
 		client:        gns3.NewV2(gns3.Config{Scheme: "http", Host: u.Hostname(), Port: port}),
 		fake:          f,
 	}
@@ -54,14 +58,17 @@ func accEnv(t *testing.T) testEnv {
 	if diags.HasError() {
 		t.Fatalf("resolving GNS3_* environment: %v", diags)
 	}
-	return testEnv{client: gns3.NewV2(cfg)}
+	return testEnv{
+		client:       gns3.NewV2(cfg),
+		providerWith: func(extra string) string { return "provider \"gns3\" {\n  " + extra + "\n}\n" },
+	}
 }
 
 func nullProviderModel() providerModel {
 	return providerModel{
 		Host: types.StringNull(), Port: types.Int64Null(), Scheme: types.StringNull(),
 		Username: types.StringNull(), Password: types.StringNull(), Token: types.StringNull(),
-		InsecureSkipVerify: types.BoolNull(),
+		InsecureSkipVerify: types.BoolNull(), OpenClosedProjects: types.BoolNull(),
 	}
 }
 

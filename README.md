@@ -68,6 +68,7 @@ provider "gns3" {
 | `password` | `GNS3_PASSWORD` | | Sensitive |
 | `token` | `GNS3_TOKEN` | | Sensitive. For the GNS3 3.x v3 API; ignored by this release with a warning |
 | `insecure_skip_verify` | | `false` | Skip TLS verification for `https` |
+| `open_closed_projects` | | `true` | Open a closed project when a node, link or action needs it (see [Behaviour worth knowing](#behaviour-worth-knowing)) |
 
 A value set in the provider block wins over its environment variable, and the environment variable wins over the default. When the provider is configured it calls `GET /v2/version` and fails with the address and the error if the server can't be reached.
 
@@ -175,7 +176,7 @@ Run an action on demand with `terraform apply -invoke=action.gns3_start_nodes.al
 
 - Every API error is reported with the HTTP method, the endpoint, the HTTP status and the server's message, for example `GNS3 API POST /v2/projects/<id>/links returned HTTP 409: Cannot connect to itself`.
 - `gns3_project` is created opened. Destroying it closes the project first and then deletes it from disk.
-- A closed project hides its nodes and links from the API. Refreshing a node or link in a closed project fails with "GNS3 project … is closed" and leaves state alone. Open the project, or set `auto_open = true`.
+- A closed project hides its nodes and links from the API: GNS3 2.2.61 answers every call on them with 403 `The project is not opened`. By default (`open_closed_projects = true` on the provider) a read, update or delete of a `gns3_node` or `gns3_link`, and the node and snapshot actions, open the closed project first, once per project however many nodes are refreshed, and add one warning to the output naming the project. A project whose `auto_start` is `true` is never opened this way, because opening it starts all of its nodes and a plan must not boot a lab: that fails with an error that says to open the project yourself or set `auto_start = false`. With `open_closed_projects = false` nothing is opened and the refresh fails as before. `gns3_project` never opens anything; its `status` shows what the server reports. The `gns3_node` list resource lists a closed project's nodes too (2.2.61 answers 200, with no `status`) and never opens it. **Known limit:** `terraform destroy` on a closed project with `auto_start = true` stops with the new error, because deleting its nodes needs the project open. The way out is to set `auto_start = false` first and apply that to the project alone, which works without opening it (`terraform apply -target=gns3_project.<name>`; a plain apply refreshes the nodes first and fails the same way), then destroy.
 - `gns3_node.properties` takes a JSON object. Only the keys you set are compared with the server, so emulator defaults you never set don't show up as drift.
 - A VPCS node's `startup_script` is written to and read from its `startup.vpc` file, not sent as a property: GNS3 2.2 rejects it in node updates (see [docs/api-drift.md](docs/api-drift.md)).
 - Destroying a project retries for up to 15 seconds while a Windows server reports "Cannot delete project directory … being used by another process", which happens when a just-deleted node's emulator has not exited yet.

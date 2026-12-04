@@ -3,6 +3,7 @@ package gns3
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -84,5 +85,19 @@ func TestDeleteLink(t *testing.T) {
 		"1af687e8-af70-40b8-87a9-ee9625c9360b", "3013a84e-8c9a-48e1-841c-a6448ec3c1ca")
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestGetLinkClosedProject: 2.2.61 answers a single-link call on a closed
+// project with 403, not 404 (docs/api-drift.md, "Closed projects (2.2.61)").
+func TestGetLinkClosedProject(t *testing.T) {
+	_, err := replay(t, "links/get_closed_403").GetLink(context.Background(),
+		"4e0b7e4b-f6c4-4644-9de7-3297d37eb6d3", "cceca990-98fe-4133-81d5-c4b6d4e4dec6")
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != 403 || apiErr.Message != "The project is not opened" {
+		t.Fatalf("err = %v, want 403 \"The project is not opened\"", err)
+	}
+	if IsNotFound(err) {
+		t.Error("a 403 must not read as not found")
 	}
 }

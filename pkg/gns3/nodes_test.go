@@ -193,3 +193,17 @@ func TestAllNodesActions(t *testing.T) {
 		})
 	}
 }
+
+// TestGetNodeClosedProject: 2.2.61 answers a single-node call on a closed
+// project with 403, not 404 (docs/api-drift.md, "Closed projects (2.2.61)").
+func TestGetNodeClosedProject(t *testing.T) {
+	_, err := replay(t, "nodes/get_closed_403").GetNode(context.Background(),
+		"4e0b7e4b-f6c4-4644-9de7-3297d37eb6d3", "6ecdf267-eb11-48cc-b166-45ca0b48acc9")
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != 403 || apiErr.Message != "The project is not opened" {
+		t.Fatalf("err = %v, want 403 \"The project is not opened\"", err)
+	}
+	if IsNotFound(err) {
+		t.Error("a 403 must not read as not found")
+	}
+}

@@ -141,13 +141,16 @@ func TestAccNodeResource(t *testing.T) {
 	resource.Test(t, nodeTestCase(accEnv(t)))
 }
 
-// TestNodeResourceClosedProject: a closed project hides its nodes; refresh
-// must fail loudly instead of dropping the node from state.
+// TestNodeResourceClosedProject: with open_closed_projects = false a closed
+// project hides its nodes; refresh must fail loudly instead of dropping the
+// node from state. Here the server answers 404 (what the fake did before the
+// 2.2.61 probe), so the error is the "is closed" one from explainMissing.
 func TestNodeResourceClosedProject(t *testing.T) {
 	env := unitEnv(t)
+	env.fake.setClosedAs404(true)
 	project := acctest.RandomWithPrefix("tf-unit-closed")
 	var projectID string
-	cfg := env.providerBlock + nodeConfig(project, "VPCS", 0, "PC2", "set pcname tfacc")
+	cfg := env.providerWith("open_closed_projects = false") + nodeConfig(project, "VPCS", 0, "PC2", "set pcname tfacc")
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6Factories,
 		Steps: []resource.TestStep{

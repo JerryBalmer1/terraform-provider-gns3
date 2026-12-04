@@ -78,7 +78,13 @@ Param(
     # RecordFixture: the GNS3 API docs page for the endpoint. Required for a new fixture; an
     # existing fixture keeps its _source (and _notes) unless this is given.
     [string]
-    $Source
+    $Source,
+
+    # RecordFixture: the HTTP status the call is expected to answer (for example 403 for a call
+    # on a closed project). The task refuses to write the fixture when the server answers
+    # anything else. 0 (the default) means unchecked: whatever status comes back is recorded.
+    [int]
+    $ExpectStatus
 )
 
 # InvokeBuild must already be installed (Install-Module InvokeBuild -Scope CurrentUser); this
@@ -901,7 +907,10 @@ task Gns3Images {
 # server (the probe skill: never record from Jerry's GUI server). A new fixture needs -Source; an
 # existing one keeps its _source and _notes, which the task tells you to review. JSON request
 # bodies only; node-file calls with raw text bodies are recorded by hand.
+# -ExpectStatus <n> records a call that is meant to fail and refuses to write the file when the
+# server answers a different status.
 #   Invoke-Build RecordFixture -Name snapshots/list -Method GET -Path /v2/projects/<id>/snapshots
+#   Invoke-Build RecordFixture -Name nodes/get_closed_403 -Method GET -Path /v2/projects/<id>/nodes/<id> -ExpectStatus 403 -Source <docs URL>
 task RecordFixture {
     if ($Name -cnotmatch '^[a-z0-9_]+/[a-z0-9_]+$') { throw "-Name must be <area>/<name> (lower case, digits, _), got '$Name'." }
     if ($Method -notin 'GET', 'POST', 'PUT', 'DELETE') { throw "-Method must be GET, POST, PUT or DELETE, got '$Method'." }
@@ -925,6 +934,9 @@ task RecordFixture {
     if ($Body) { $call.ContentType = 'application/json'; $call.Body = $Body }
     $answer = Invoke-WebRequest @call
     $response = [ordered]@{ status = [int]$answer.StatusCode }
+    if ($ExpectStatus -gt 0 -and $response.status -ne $ExpectStatus) {
+        throw "RecordFixture expected HTTP $ExpectStatus from $Method $Path but the server answered $($response.status); nothing written."
+    }
     $content = if ($answer.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($answer.Content) } else { [string]$answer.Content }
     $type = [string]$answer.Headers['Content-Type']
     if ($content -and $type -like '*json*') { $response.body = $content | ConvertFrom-Json -AsHashtable -NoEnumerate }

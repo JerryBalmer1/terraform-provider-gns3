@@ -2,7 +2,7 @@
 
 Up: [Scenario tests](../README.md)
 
-See also: [image-upload](../image-upload/README.md), [project-only](../project-only/README.md), [query-adopt](../query-adopt/README.md), [template-roundtrip](../template-roundtrip/README.md), [two-nodes-one-link](../two-nodes-one-link/README.md), [vpcs-startup-config](../vpcs-startup-config/README.md)
+See also: [closed-project-refresh](../closed-project-refresh/README.md), [image-upload](../image-upload/README.md), [project-only](../project-only/README.md), [query-adopt](../query-adopt/README.md), [template-roundtrip](../template-roundtrip/README.md), [two-nodes-one-link](../two-nodes-one-link/README.md), [vpcs-startup-config](../vpcs-startup-config/README.md)
 
 Builds a project `tf-scenario-actions-start-stop` with two VPCS nodes, `PC1` at (-150, 0) and `PC2` at (150, 0), made from the built-in `VPCS` template. One `gns3_link` joins their first ports, the same shape as [two-nodes-one-link](../two-nodes-one-link/README.md). It also declares two actions on the project. Neither sets `node_ids`, so each one acts on every node:
 

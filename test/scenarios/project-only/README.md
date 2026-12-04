@@ -2,7 +2,7 @@
 
 Up: [Scenario tests](../README.md)
 
-See also: [image-upload](../image-upload/README.md), [two-nodes-one-link](../two-nodes-one-link/README.md), [template-roundtrip](../template-roundtrip/README.md), [vpcs-startup-config](../vpcs-startup-config/README.md), [actions-start-stop](../actions-start-stop/README.md), [query-adopt](../query-adopt/README.md)
+See also: [actions-start-stop](../actions-start-stop/README.md), [closed-project-refresh](../closed-project-refresh/README.md), [image-upload](../image-upload/README.md), [query-adopt](../query-adopt/README.md), [template-roundtrip](../template-roundtrip/README.md), [two-nodes-one-link](../two-nodes-one-link/README.md), [vpcs-startup-config](../vpcs-startup-config/README.md)
 
 Builds one empty `gns3_project` named `tf-scenario-project-only`, with `grid_size = 50`, a 3000 × 1500 scene and the grid shown.
 

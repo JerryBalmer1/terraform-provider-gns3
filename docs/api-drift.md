@@ -168,7 +168,7 @@ Probed on 2026-11-04 against gns3server 2.2.61 (`GET /v2/version`: `{"local": tr
   **Client now:** `ReloadNode` ignores the body.
 - **Bulk node endpoints on a closed project**, `POST .../nodes/{start|stop|suspend|reload}` ([docs](https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesstart.html)).
   **Docs:** 204, or 404 for a missing project.
-  **2.2.61:** 403 `{"message": "The project is not opened", "status": 403}` for all four. Other node endpoints answer 409 on a closed project.
+  **2.2.61:** 403 `{"message": "The project is not opened", "status": 403}` for all four. Creating a node or link on a closed project answers 409 (earlier notes); every single-node and single-link call answers 403 too (see "Closed projects (2.2.61)").
   **Client now:** the `*AllNodes` methods pass the 403 through as `*gns3.APIError`, and the node actions report it unchanged.
 - **Node and link lists on a closed project**, `GET .../nodes` and `GET .../links` ([docs](https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodes.html)).
   **Docs:** not described.
@@ -186,6 +186,30 @@ Probed on 2026-11-04 against gns3server 2.2.61 (`GET /v2/version`: `{"local": tr
   **Docs:** 201 with the project.
   **2.2.61:** 201 with the project, still `opened`. Node and link IDs are unchanged, and two `started` nodes came back `stopped`.
   **Client now:** `RestoreSnapshot` ignores the body. `gns3_snapshot` with `restore = true` doesn't restart nodes; run `gns3_start_nodes` afterwards.
+
+### Closed projects (2.2.61)
+
+Probed on 2026-12-04 against gns3server 2.2.61 (`GET /v2/version`: `{"local": true, "version": "2.2.61"}`), started by `Invoke-Build Gns3Start` on 127.0.0.1:3080, with throwaway projects `tf-probe-closed*` (two linked VPCS nodes; one project with `auto_start = true`), all deleted afterwards. The docs ([project open](https://gns3-server.readthedocs.io/en/stable/api/v2/controller/project/projectsprojectidopen.html), [node](https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeid.html), [link](https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkid.html)) say nothing about a closed project.
+
+- **Single-node and single-link calls on a closed project.**
+  **2.2.61:** 403 `{"message": "The project is not opened", "status": 403}` for `GET`, `PUT` and `DELETE .../nodes/{node_id}`, `GET`/`POST .../nodes/{node_id}/files/{path}`, `POST .../nodes/{node_id}/start`, and `GET`, `PUT`, `DELETE .../links/{link_id}`; also `POST .../snapshots` and the four bulk `POST .../nodes/{verb}` calls. It is 403 whether or not the node or link exists (a made-up ID on a closed project gives the same 403), so a node missing from a closed project cannot be told from a present one until the project is open. Not 404 and not 409. `GET .../nodes`, `GET .../links` and `GET .../snapshots` answer 200 (above).
+  **Closed vs missing project:** a project that does not exist answers 404 `Project ID <id> doesn't exist` on every one of these calls, on `GET /v2/projects/{id}` and on `POST .../open`, so the two are distinguishable, either by the status or by `GET /v2/projects/{id}`, which answers 200 with `status: closed` for a closed project.
+  **Client now:** unchanged; calls pass the 403 through as `*gns3.APIError`. The provider's `open_closed_projects` handling asks `GET /v2/projects/{id}` after a 403, 404 or 409.
+- **Snapshot restore and delete on a closed project**, `POST .../snapshots/{snapshot_id}/restore` and `DELETE .../snapshots/{snapshot_id}` ([docs](https://gns3-server.readthedocs.io/en/stable/api/v2/controller/snapshot/projectsprojectidsnapshotssnapshotidrestore.html)). Probed on 2026-12-04 against 2.2.61 with a project holding one snapshot, then closed.
+  **Docs:** not described.
+  **2.2.61:** both answer 403 `{"message": "The project is not opened", "status": 403}`, and so does a restore of a snapshot ID that does not exist (the project check comes first). `GET .../snapshots` still answers 200 with the snapshot, and the project stays `closed` after all of these. `POST .../snapshots` (create) is 403 too (above).
+  **Client now:** unchanged; the 403 passes through. The fake answers 403 for restore, delete and create on a closed project.
+- **Fixtures.** `pkg/gns3/testdata/nodes/get_closed_403.json` and `links/get_closed_403.json` are recorded from this run with `Invoke-Build RecordFixture -ExpectStatus 403`.
+- **`POST .../open` on an open project.**
+  **Docs:** 201 with the project.
+  **2.2.61:** 201 with the project, `status: opened`, nothing changes. Opening is idempotent.
+- **Concurrent opens.** Five simultaneous `POST .../open` on a closed project: all five 201 with `status: opened`, and the project and its nodes were intact afterwards. Concurrent opens are safe; the provider still sends one per project.
+- **Open with `auto_start = true`.**
+  **Docs:** `auto_start` is described as "Automatically start the project when opened" (project object).
+  **2.2.61:** `POST .../open` on a closed project with `auto_start = true` starts its nodes: the one VPCS node was `stopped` before the close and `started` right after the open. A project with `auto_start = false` leaves its nodes `stopped`.
+  **Client now:** `OpenProject` just opens. The provider never calls it on a project whose `auto_start` is true.
+- **`PUT /v2/projects/{project_id}` on a closed project.**
+  **2.2.61:** 200 and the change is stored (`auto_start` true to false, and a rename), the project stays `closed`. So `auto_start = false` can be applied to a closed project without opening it.
 
 ## Confirmed as documented
 

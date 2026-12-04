@@ -702,7 +702,12 @@ func (r *nodeResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 	projectID, nodeID := state.ProjectID.ValueString(), state.NodeID.ValueString()
-	n, err := r.client.GetNode(ctx, projectID, nodeID)
+	what := "node " + nodeID
+	var n *gns3.Node
+	err := openerOf(r.client).retry(ctx, projectID, what, &resp.Diagnostics, func() (e error) {
+		n, e = r.client.GetNode(ctx, projectID, nodeID)
+		return e
+	})
 	if gns3.IsNotFound(err) {
 		if explainMissing(ctx, r.client, projectID, "node "+nodeID, &resp.Diagnostics) {
 			resp.State.RemoveResource(ctx)
@@ -747,10 +752,13 @@ func (r *nodeResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		if resp.Diagnostics.HasError() {
 			return
 		}
-		if _, err := r.client.UpdateNode(ctx, projectID, nodeID, gns3.NodeUpdateRequest{
-			ComputeID: state.ComputeID.ValueString(), Name: plan.Name.ValueString(), NodeType: state.NodeType.ValueString(),
-			X: knownInt64(plan.X), Y: knownInt64(plan.Y), Z: knownInt64(plan.Z),
-			Symbol: knownString(plan.Symbol), ConsoleType: knownString(plan.ConsoleType), Properties: props,
+		if err := openerOf(r.client).retry(ctx, projectID, "node "+nodeID, &resp.Diagnostics, func() error {
+			_, e := r.client.UpdateNode(ctx, projectID, nodeID, gns3.NodeUpdateRequest{
+				ComputeID: state.ComputeID.ValueString(), Name: plan.Name.ValueString(), NodeType: state.NodeType.ValueString(),
+				X: knownInt64(plan.X), Y: knownInt64(plan.Y), Z: knownInt64(plan.Z),
+				Symbol: knownString(plan.Symbol), ConsoleType: knownString(plan.ConsoleType), Properties: props,
+			})
+			return e
 		}); err != nil {
 			resp.Diagnostics.AddError("Error updating GNS3 node", err.Error())
 			return
@@ -760,7 +768,11 @@ func (r *nodeResource) Update(ctx context.Context, req resource.UpdateRequest, r
 			return
 		}
 	}
-	n, err := r.client.GetNode(ctx, projectID, nodeID)
+	var n *gns3.Node
+	err := openerOf(r.client).retry(ctx, projectID, "node "+nodeID, &resp.Diagnostics, func() (e error) {
+		n, e = r.client.GetNode(ctx, projectID, nodeID)
+		return e
+	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading GNS3 node after update", err.Error())
 		return
@@ -783,7 +795,10 @@ func (r *nodeResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	err := r.client.DeleteNode(ctx, state.ProjectID.ValueString(), state.NodeID.ValueString())
+	projectID, nodeID := state.ProjectID.ValueString(), state.NodeID.ValueString()
+	err := openerOf(r.client).retry(ctx, projectID, "node "+nodeID, &resp.Diagnostics, func() error {
+		return r.client.DeleteNode(ctx, projectID, nodeID)
+	})
 	if err != nil && !gns3.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting GNS3 node", err.Error())
 	}

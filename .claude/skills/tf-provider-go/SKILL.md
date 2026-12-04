@@ -60,6 +60,7 @@ Check framework behaviour against these versions. `go doc <package>.<Symbol>` ru
 - **No swallowed errors.**
   - A 404 on delete counts as "already gone".
   - A 404 on read means `resp.State.RemoveResource(ctx)`, except for a node or link in a closed project (`explainMissing` in [provider.go](../../../internal/provider/provider.go)).
+  - A closed project answers every single-node and single-link call with 403 "The project is not opened" on GNS3 2.2.61, not 404. Calls on a node or link go through `openerOf(client).retry(...)` and the actions through `ensureOpen(...)` ([project_open.go](../../../internal/provider/project_open.go)): with the provider's `open_closed_projects` true (the default) they open a closed project whose `auto_start` is false (once per project, one warning) and retry; an `auto_start = true` project is never opened and fails with an error that says why. See `docs/api-drift.md`, "Closed projects (2.2.61)".
 - **Functions** report through `resp.Error` with `function.NewArgumentFuncError(pos, msg)`, not through Diagnostics.
 
 ## Configure and ProviderData wiring

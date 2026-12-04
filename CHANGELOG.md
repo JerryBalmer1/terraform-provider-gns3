@@ -4,6 +4,16 @@ Maintained by hand. GoReleaser does not generate release notes (`changelog.disab
 
 ## Unreleased
 
+- **Behaviour change: a `terraform plan` (or apply or destroy) that used to fail on a closed project now opens it by default.** New provider argument `open_closed_projects` (Boolean, default `true`). GNS3 2.2.61 refuses every call on a node or link of a closed project (HTTP 403 `The project is not opened`), so a refresh of `gns3_node` or `gns3_link` failed. Now `gns3_node` and `gns3_link` read, update and delete, and the `gns3_start_nodes`, `gns3_stop_nodes`, `gns3_suspend_nodes`, `gns3_reload_nodes` and `gns3_snapshot` actions, open the closed project first. It is opened once per project even when many nodes refresh in parallel, and each project opened adds one warning to the output. To keep the old behaviour (fail and leave the project closed), set `open_closed_projects = false` in the `provider "gns3"` block.
+- A project with `auto_start = true` is never opened this way, because opening it starts all of its nodes: it still fails, and the error now says why it was not opened and the two ways out (open it yourself, or set `auto_start = false`). `gns3_project` never opens anything; its `status` still reports what the server says.
+- Known limit: `terraform destroy` on a closed project with `auto_start = true` stops with that error, because deleting its nodes needs the project open. Set `auto_start = false` first and apply it to the project alone (`terraform apply -target=gns3_project.<name>`; GNS3 accepts the change on a closed project, so nothing is opened), then destroy. A plain apply refreshes the nodes first and fails the same way.
+- The `gns3_node` list resource description said the project must be open; GNS3 2.2.61 lists a closed project's nodes too (without `status`), and the list never opens a project.
+- Advice to set `auto_open = true` as the workaround for a closed project is gone from the README and the error text.
+- Probed on 2.2.61 and recorded in `docs/api-drift.md` ("Closed projects (2.2.61)"): single-node and single-link calls on a closed project answer 403, not 404 or 409; `POST .../open` is idempotent and safe to send concurrently; opening an `auto_start = true` project starts its nodes.
+- New scenario `closed-project-refresh` (`minVersion` 0.4.0).
+- Snapshot restore and delete on a closed project also answer 403 on 2.2.61 (probed, in `docs/api-drift.md`); the actions open the project first, as for create.
+- Build: `Invoke-Build RecordFixture` takes `-ExpectStatus <n>` and refuses to write a fixture when the server answers a different status; new fixtures `nodes/get_closed_403` and `links/get_closed_403`.
+
 ## 0.3.1 - 2026-12-04
 
 Docs and build changes only; no provider behaviour change.

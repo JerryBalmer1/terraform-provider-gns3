@@ -1,0 +1,6 @@
+{
+  "name": "closed-project-refresh",
+  "description": "Two linked VPCS nodes in a project that is closed behind Terraform's back: terraform plan opens it, reports no changes and leaves it opened.",
+  "requires": ["server"],
+  "minVersion": "0.4.0"
+}

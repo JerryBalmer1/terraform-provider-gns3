@@ -48,6 +48,12 @@ type fakeGNS3 struct {
 	// lockedDeletes is how many project DELETEs still fail with the 409 a
 	// Windows server returns while an emulator holds a project file open.
 	lockedDeletes int
+
+	// closedAs404 makes a single node or link call on a closed project answer
+	// 404, as the fake did before the 2.2.61 probe; the live server answers
+	// 403 "The project is not opened" (docs/api-drift.md, "Closed projects").
+	closedAs404 bool
+	openCalls   map[string]int // project_id -> POST .../open calls
 }
 
 // fakeTemplates are the built-ins. 2.2.61 keeps a built-in's type-specific
@@ -75,6 +81,7 @@ func newFakeGNS3(t *testing.T) *fakeGNS3 {
 		links: map[string]map[string]any{}, files: map[string]map[string]string{}, console: 5000,
 		images: map[string]map[string][]byte{"qemu": {}, "dynamips": {}}, templates: map[string]map[string]any{},
 		created: map[string]int64{}, snapshots: map[string][]map[string]any{}, restored: map[string][]string{},
+		openCalls: map[string]int{},
 	}
 	for _, tpl := range fakeTemplates {
 		f.templates[tpl["template_id"].(string)] = maps.Clone(tpl)
@@ -122,6 +129,16 @@ func newFakeGNS3(t *testing.T) *fakeGNS3 {
 	mux.HandleFunc("PUT /v2/projects/{pid}", f.withProject(f.updateProject))
 	mux.HandleFunc("DELETE /v2/projects/{pid}", f.withProject(f.deleteProject))
 	mux.HandleFunc("POST /v2/projects/{pid}/open", f.withProject(func(w http.ResponseWriter, _ *http.Request, p map[string]any) {
+		// Idempotent (201 on an open project), and 2.2.61 starts the nodes of
+		// an auto_start project it opens (docs/api-drift.md, "Closed projects").
+		f.openCalls[p["project_id"].(string)]++
+		if p["status"] != "opened" && p["auto_start"] == true {
+			for _, n := range f.nodes {
+				if n["project_id"] == p["project_id"] {
+					n["status"] = "started"
+				}
+			}
+		}
 		p["status"] = "opened"
 		reply(w, 201, p)
 	}))
@@ -200,7 +217,13 @@ func newFakeGNS3(t *testing.T) *fakeGNS3 {
 		}
 		reply(w, 200, out)
 	}))
-	mux.HandleFunc("POST /v2/projects/{pid}/snapshots", f.withProject(f.createSnapshot))
+	mux.HandleFunc("POST /v2/projects/{pid}/snapshots", f.withProject(func(w http.ResponseWriter, r *http.Request, p map[string]any) {
+		if p["status"] != "opened" {
+			fail(w, 403, "The project is not opened")
+			return
+		}
+		f.createSnapshot(w, r, p)
+	}))
 	mux.HandleFunc("POST /v2/projects/{pid}/snapshots/{sid}/restore", f.withSnapshot(func(w http.ResponseWriter, _ *http.Request, p, s map[string]any) {
 		pid := p["project_id"].(string)
 		f.restored[pid] = append(f.restored[pid], s["name"].(string))
@@ -233,9 +256,13 @@ func newFakeGNS3(t *testing.T) *fakeGNS3 {
 }
 
 // providerBlock points the provider at the fake server.
-func (f *fakeGNS3) providerBlock() string {
+func (f *fakeGNS3) providerBlock() string { return f.providerBlockWith("") }
+
+// providerBlockWith is providerBlock with extra provider arguments, such as
+// "open_closed_projects = false".
+func (f *fakeGNS3) providerBlockWith(extra string) string {
 	u, _ := url.Parse(f.srv.URL)
-	return fmt.Sprintf("provider \"gns3\" {\n  host = %q\n  port = %s\n}\n", u.Hostname(), u.Port())
+	return fmt.Sprintf("provider \"gns3\" {\n  host = %q\n  port = %s\n  %s\n}\n", u.Hostname(), u.Port(), extra)
 }
 
 func reply(w http.ResponseWriter, status int, body any) {
@@ -639,12 +666,26 @@ func mergeProperties(n, body map[string]any) {
 func (f *fakeGNS3) withNode(h func(http.ResponseWriter, *http.Request, map[string]any)) http.HandlerFunc {
 	return f.withProject(func(w http.ResponseWriter, r *http.Request, p map[string]any) {
 		n, ok := f.nodes[r.PathValue("nid")]
-		if !ok || n["project_id"] != p["project_id"] || p["status"] != "opened" {
+		if p["status"] != "opened" && f.rejectClosed(w) {
+			return
+		}
+		if !ok || n["project_id"] != p["project_id"] {
 			fail(w, 404, "Node ID %s doesn't exist", r.PathValue("nid"))
 			return
 		}
 		h(w, r, n)
 	})
+}
+
+// rejectClosed answers a single-object call on a closed project the way
+// 2.2.61 does: 403, whether or not the object exists. It reports true.
+func (f *fakeGNS3) rejectClosed(w http.ResponseWriter) bool {
+	if f.closedAs404 {
+		fail(w, 404, "object doesn't exist")
+	} else {
+		fail(w, 403, "The project is not opened")
+	}
+	return true
 }
 
 func (f *fakeGNS3) updateNode(w http.ResponseWriter, r *http.Request, n map[string]any) {
@@ -761,7 +802,10 @@ func hasPort(n map[string]any, adapter, port any) bool {
 func (f *fakeGNS3) withLink(h func(http.ResponseWriter, *http.Request, map[string]any)) http.HandlerFunc {
 	return f.withProject(func(w http.ResponseWriter, r *http.Request, p map[string]any) {
 		l, ok := f.links[r.PathValue("lid")]
-		if !ok || l["project_id"] != p["project_id"] || p["status"] != "opened" {
+		if p["status"] != "opened" && f.rejectClosed(w) {
+			return
+		}
+		if !ok || l["project_id"] != p["project_id"] {
 			fail(w, 404, "Link ID %s doesn't exist", r.PathValue("lid"))
 			return
 		}
@@ -856,6 +900,12 @@ func (f *fakeGNS3) createSnapshot(w http.ResponseWriter, r *http.Request, p map[
 
 func (f *fakeGNS3) withSnapshot(h func(http.ResponseWriter, *http.Request, map[string]any, map[string]any)) http.HandlerFunc {
 	return f.withProject(func(w http.ResponseWriter, r *http.Request, p map[string]any) {
+		if p["status"] != "opened" && r.Method != http.MethodGet {
+			// Restore and delete answer 403 on a closed project, even for an
+			// unknown snapshot ID (probed on 2.2.61, docs/api-drift.md).
+			fail(w, 403, "The project is not opened")
+			return
+		}
 		for _, s := range f.snapshots[p["project_id"].(string)] {
 			if s["snapshot_id"] == r.PathValue("sid") {
 				h(w, r, p, s)
@@ -956,6 +1006,20 @@ func (f *fakeGNS3) closeProject(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.projects[id]["status"] = "closed"
+}
+
+// opens is how many POST .../open calls the project has received.
+func (f *fakeGNS3) opens(projectID string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.openCalls[projectID]
+}
+
+// setClosedAs404 switches single-object calls on a closed project to 404.
+func (f *fakeGNS3) setClosedAs404(v bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closedAs404 = v
 }
 
 // nodeStatus is a node's status, "" when the node is unknown.

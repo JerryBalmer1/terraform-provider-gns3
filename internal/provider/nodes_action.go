@@ -103,7 +103,7 @@ func (a *nodesAction) Schema(_ context.Context, _ action.SchemaRequest, resp *ac
 		Attributes: map[string]schema.Attribute{
 			"project_id": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "ID of the project whose nodes to " + a.verb + ". The project must be open.",
+				MarkdownDescription: "ID of the project whose nodes to " + a.verb + ". The project must be open; a closed project is opened first when the provider's `open_closed_projects` is true (the default) and the project's `auto_start` is false.",
 			},
 			"node_ids": schema.SetAttribute{
 				ElementType: types.StringType,
@@ -132,6 +132,11 @@ func (a *nodesAction) Invoke(ctx context.Context, req action.InvokeRequest, resp
 		if resp.Diagnostics.HasError() {
 			return
 		}
+	}
+
+	if err := openerOf(a.client).ensureOpen(ctx, projectID, "the "+a.verb+" action", &resp.Diagnostics); err != nil {
+		resp.Diagnostics.AddError(fmt.Sprintf("Error trying to %s GNS3 nodes", a.verb), err.Error())
+		return
 	}
 
 	var before map[string]gns3.Node

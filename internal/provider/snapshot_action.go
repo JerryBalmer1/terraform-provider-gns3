@@ -47,7 +47,7 @@ func (a *snapshotAction) Schema(_ context.Context, _ action.SchemaRequest, resp 
 		Attributes: map[string]schema.Attribute{
 			"project_id": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "ID of the project to snapshot or restore.",
+				MarkdownDescription: "ID of the project to snapshot or restore. A closed project is opened first when the provider's `open_closed_projects` is true (the default) and the project's `auto_start` is false.",
 			},
 			"name": schema.StringAttribute{
 				Required: true,
@@ -75,6 +75,10 @@ func (a *snapshotAction) Invoke(ctx context.Context, req action.InvokeRequest, r
 		return
 	}
 	projectID, name := m.ProjectID.ValueString(), m.Name.ValueString()
+	if err := openerOf(a.client).ensureOpen(ctx, projectID, "the snapshot action", &resp.Diagnostics); err != nil {
+		resp.Diagnostics.AddError("Error opening GNS3 project for snapshot", err.Error())
+		return
+	}
 
 	if !m.Restore.ValueBool() {
 		s, err := a.client.CreateSnapshot(ctx, projectID, name)
