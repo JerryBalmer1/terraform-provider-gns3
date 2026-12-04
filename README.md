@@ -4,7 +4,7 @@
 
 # terraform-provider-gns3
 
-A Terraform provider for [GNS3](https://www.gns3.com/): projects, nodes, links, templates and emulator images on a GNS3 server, managed through its REST API, plus actions, list resources and functions. Registry address `JerryBalmer1/gns3`, version 0.3.0.
+A Terraform provider for [GNS3](https://www.gns3.com/): projects, nodes, links, templates and emulator images on a GNS3 server, managed through its REST API, plus actions, list resources and functions. Registry address `JerryBalmer1/gns3`, version 0.3.1.
 
 ## GNS3 version
 

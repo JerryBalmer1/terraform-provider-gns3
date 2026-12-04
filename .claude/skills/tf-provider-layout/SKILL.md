@@ -12,7 +12,7 @@ Before you create a file, or move one, in a provider repo. Also use it to orient
 
 Worked example, labelled as such: every path below is in terraform-provider-gns3.
 
-- **[main.go](../../../main.go)** calls `providerserver.Serve` with `Address: "registry.terraform.io/JerryBalmer1/gns3"`, a `-debug` flag and a `-version` flag. `var version = "0.3.0"` is the default, and GoReleaser overrides it with `-X main.version={{.Version}}` ([.goreleaser.yml](../../../.goreleaser.yml)).
+- **[main.go](../../../main.go)** calls `providerserver.Serve` with `Address: "registry.terraform.io/JerryBalmer1/gns3"`, a `-debug` flag and a `-version` flag. `var version = "0.3.1"` is the default, and GoReleaser overrides it with `-X main.version={{.Version}}` ([.goreleaser.yml](../../../.goreleaser.yml)).
 - **`internal/provider/`** holds the framework code:
   - [provider.go](../../../internal/provider/provider.go): the schema, config resolution, `Configure`, `Resources`, `DataSources`, and shared helpers (`clientFrom`, `splitImportID`, `explainMissing`, `knownString`, ...).
   - The optional capabilities each have a file: [actions_provider.go](../../../internal/provider/actions_provider.go), [list_provider.go](../../../internal/provider/list_provider.go), [functions_provider.go](../../../internal/provider/functions_provider.go).

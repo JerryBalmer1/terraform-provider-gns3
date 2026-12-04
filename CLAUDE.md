@@ -1,6 +1,6 @@
 # terraform-provider-gns3
 
-Terraform provider for GNS3, built on `terraform-plugin-framework` (not SDKv2). Module `github.com/JerryBalmer1/terraform-provider-gns3`, registry address `JerryBalmer1/gns3`, version 0.3.0 (`var version` in `main.go`; GoReleaser overrides it with `-X main.version`). It targets GNS3 server 2.2.x over REST v2 and was built against the 2.2.52 docs.
+Terraform provider for GNS3, built on `terraform-plugin-framework` (not SDKv2). Module `github.com/JerryBalmer1/terraform-provider-gns3`, registry address `JerryBalmer1/gns3`, version 0.3.1 (`var version` in `main.go`; GoReleaser overrides it with `-X main.version`). It targets GNS3 server 2.2.x over REST v2 and was built against the 2.2.52 docs.
 
 ## Working rules
 

@@ -33,10 +33,10 @@ Every one of these changes in the same task. Worked example, labelled as such:
 
 | Place | Form |
 |---|---|
-| [VERSION](../../../VERSION) | `0.3.0` |
-| [main.go](../../../main.go) | `var version = "0.3.0"` (GoReleaser overrides it with `-X main.version`) |
-| [README.md](../../../README.md) | "Registry address `JerryBalmer1/gns3`, version 0.3.0." The version badge reads the Registry live and is not edited. |
-| [CLAUDE.md](../../../CLAUDE.md) | "version 0.3.0" in the first paragraph, and the `main.tf` pin in "Scenario tests" |
+| [VERSION](../../../VERSION) | `0.3.1` |
+| [main.go](../../../main.go) | `var version = "0.3.1"` (GoReleaser overrides it with `-X main.version`) |
+| [README.md](../../../README.md) | "Registry address `JerryBalmer1/gns3`, version 0.3.1." The version badge reads the Registry live and is not edited. |
+| [CLAUDE.md](../../../CLAUDE.md) | "version 0.3.1" in the first paragraph, and the `main.tf` pin in "Scenario tests" |
 | [manual-check-list.md](../../../manual-check-list.md) | item 0.1 (provider version and exported type names) |
 | `test/scenarios/*/main.tf` | `version = "0.3.0"` for `JerryBalmer1/gns3`; `Gns3Range` checks the lock file against it |
 
