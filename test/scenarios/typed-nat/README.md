@@ -8,7 +8,7 @@ Builds a project `tf-scenario-typed-nat` with a `gns3_ethernet_switch` `SW1` (tw
 
 **Requires a NAT-capable compute.** Before it starts, `Gns3Range` creates a `nat` node in a throwaway project (`tf-probe-nat-...`) and deletes it. When the server answers 409 (GNS3 2.2.61 on Windows: `NAT interface vmnet8 is missing`, see [docs/api-drift.md](../../../docs/api-drift.md), "Typed node resources") the scenario is reported `SKIP` with that answer, in published and `-Dev` runs alike, and the run does not fail.
 
-**This scenario has never run to completion.** It is written from the docs and the fake server; no live server available so far could create a NAT node, so the checks below are unverified.
+**Run once to completion (2026-12-04, `-Dev`, GNS3 2.2.61 on Windows)** against a server started with `Invoke-Build Gns3Start -NatInterface <adapter>`, which writes `default_nat_interface` naming an existing host adapter. It proves the provider's create, read and link calls, and that `checks.ps1` passes; it does not prove that traffic is NATed (no node was started behind the link).
 
 ## What checks.ps1 verifies
 

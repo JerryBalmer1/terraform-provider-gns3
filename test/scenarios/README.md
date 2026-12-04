@@ -39,6 +39,6 @@ Invoke-Build Gns3Range -Scenario vpcs-startup-config -Destroy    # the command -
 | [query-adopt](query-adopt/README.md) | server | One empty project that `terraform query` finds through the `gns3_project` list resource, with an empty `gns3_node` list (`minVersion` 0.3.0: published runs skip it until then) |
 | [template-roundtrip](template-roundtrip/README.md) | server | A user VPCS template from `gns3_template` and one node created from it (`minVersion` 0.3.0: published runs skip it until then) |
 | [two-nodes-one-link](two-nodes-one-link/README.md) | server | A project with two VPCS nodes from the built-in VPCS template, joined by one link |
-| [typed-nat](typed-nat/README.md) | server, nat | A `gns3_nat` linked to a `gns3_ethernet_switch`; `SKIP` (with the server's answer) on a compute that cannot create a NAT node. Never run to completion yet (`minVersion` 0.4.0) |
+| [typed-nat](typed-nat/README.md) | server, nat | A `gns3_nat` linked to a `gns3_ethernet_switch`; `SKIP` (with the server's answer) on a compute that cannot create a NAT node. Passed under `-Dev` on 2026-12-04 against a server whose config names a host adapter as `default_nat_interface` (API calls only, not traffic) (`minVersion` 0.4.0) |
 | [typed-switch-lab](typed-switch-lab/README.md) | server | Two VPCS `gns3_node`s joined through a `gns3_ethernet_switch` whose two ports are access ports in VLAN 10 (`minVersion` 0.4.0) |
 | [vpcs-startup-config](vpcs-startup-config/README.md) | server | Two linked VPCS nodes whose `startup.vpc` is set through `startup_config` |

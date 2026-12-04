@@ -1,5 +1,5 @@
 # Checks through the GNS3 v2 API that NAT1 is a nat node and that one link joins it to switch port 0.
-# Never run against a live server yet: needs a NAT-capable compute.
+# Passed against GNS3 2.2.61 on 2026-12-04 (server config naming a host adapter as default_nat_interface). Checks API state only, not that traffic is NATed.
 # GET /v2/projects/{project_id}/nodes: https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodes.html
 # GET /v2/projects/{project_id}/links: https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinks.html
 param(

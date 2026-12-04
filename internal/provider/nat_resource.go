@@ -34,8 +34,11 @@ var natKind = typedNodeKind[natModel]{
 		"matched against the host's adapter names. On Windows that means VMware (which installs `vmnet8`), or the GNS3 VM. " +
 		"On a host without that interface the server refuses to create the node with HTTP 409 (`NAT interface vmnet8 is missing. You need to install VMware or use the NAT node on GNS3 VM`; " +
 		"on Linux `NAT interface virbr0 is missing, please install libvirt`), and this resource's create fails with that error. The interface cannot be set per node.\n\n" +
-		"**Not yet run against a live server.** No NAT-capable server has been available, so everything about this resource's behaviour on a real NAT node " +
-		"(its ports, whether `console_type` can be changed) is covered only by the provider's in-memory fake server; " +
+		"**What has been run against a live server.** On 2026-12-04 the create, read, update (rename and move), import and delete calls and a link to a switch " +
+		"ran against GNS3 2.2.61 on Windows, with the server config naming an existing host adapter as `default_nat_interface` " +
+		"(`TestAccNatResource` and the `typed-nat` scenario passed). That proves the provider's API calls, **not that traffic is NATed**: nothing was started " +
+		"with a real client behind the link, and what the interface does on the host was not checked. " +
+		"Whether `console_type` can be changed on a NAT node, and the VMware `vmnet8` and Linux `virbr0` cases, have not been seen; " +
 		"see `docs/api-drift.md`, \"Typed node resources\".",
 	attributes: map[string]schema.Attribute{},
 	common:     func(m *natModel) *nodeCommon { return &m.nodeCommon },

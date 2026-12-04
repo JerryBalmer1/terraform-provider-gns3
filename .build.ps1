@@ -18,6 +18,13 @@ Param(
     [switch]
     $AutoStart,
 
+    # Gns3Start, TestAcc -AutoStart, Gns3Range: the host network adapter (its connection name, as
+    # in Get-NetAdapter) the generated server config names as default_nat_interface, so a NAT
+    # node can be created. Written lower case: the server matches it as a substring of the
+    # lower-cased adapter names. Nothing on the host is changed; unset, the line is not written.
+    [string]
+    $NatInterface,
+
     # Gns3Status, Gns3Start, TestAcc: where the GNS3 server answers.
     [string]
     $Gns3Host = $(if ($env:GNS3_HOST) { $env:GNS3_HOST } else { '127.0.0.1' }),
@@ -362,6 +369,7 @@ function Start-Gns3Server {
         "appliances_path = $(Join-Path $dataDir 'appliances')"
         "symbols_path = $(Join-Path $dataDir 'symbols')"
         "report_errors = False"
+        $(if ($NatInterface) { "default_nat_interface = $($NatInterface.ToLowerInvariant())" })
         $(if ($ubridge) { "ubridge_path = $ubridge" })
         ''
         '[VPCS]'
