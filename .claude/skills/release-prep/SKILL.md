@@ -22,6 +22,7 @@ When asked to prepare, cut or get ready for a release. The owner (Jerry) tags. Y
 6. `Invoke-Build Docs`, then `Invoke-Build Test-Docs`.
 7. `Invoke-Build GoreleaserCheck`: runs `goreleaser check` (validates the config only, never builds or releases) at the version the task pins, through `go run <module>@<version>`, so the only network access is the Go module proxy. The `Release` task runs it after Test and before the range task. Example, labelled as such: in terraform-provider-gns3 the pin is `$GoreleaserVersion` in `.build.ps1` (v2.13.3, the newest that builds with the `go.mod` Go version), not `tools/tools.go`.
 8. Run the build-and-verify skill. Stage the files. Stop: Jerry tags.
+9. After the owner has pushed the tag, and only when asked, wait for the release to reach the registry with the repo's registry task, then run the range task in published mode. Example, labelled as such: `Invoke-Build RegistryCheck -Version X.Y.Z` in terraform-provider-gns3. It polls the Terraform Registry every 30 seconds, prints each poll, and fails after `-TimeoutMinutes` (default 15). The [tf-provider-release](../tf-provider-release/SKILL.md) skill has the push order.
 
 ## Stop and ask when
 

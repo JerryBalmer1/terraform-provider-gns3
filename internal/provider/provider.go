@@ -62,6 +62,8 @@ func (p *gns3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages projects, nodes, links, templates and emulator images on a GNS3 server through its REST API. " +
 			"This release talks to GNS3 server 2.2.x over the v2 API (`/v2/...`). " +
+			"It also provides actions for node power state (start, stop, suspend, reload) and snapshots (Terraform 1.14+), " +
+			"list resources for `terraform query` (Terraform 1.14+), and the functions `console_address` and `node_name` (Terraform 1.8+); resource identity needs Terraform 1.12+. " +
 			"Each argument falls back to its environment variable, then to its default.",
 		Attributes: map[string]schema.Attribute{
 			"host": schema.StringAttribute{

@@ -4,7 +4,9 @@ Maintained by hand. GoReleaser does not generate release notes (`changelog.disab
 
 ## Unreleased
 
+- Docs: README corrected for 0.3.0 (Terraform version matrix, actions, list resources and functions in the table, an `action_trigger` example, start/stop and snapshot notes, "Not here yet" and dev-loop wording); the provider description now mentions actions, list resources and functions with the Terraform version each needs, and `examples/provider/provider.tf` pins `~> 0.3`.
 - Build: new `Invoke-Build GoreleaserCheck` task runs `goreleaser check` on `.goreleaser.yml` at a pinned version (v2.13.3, `$GoreleaserVersion` in `.build.ps1`); `Release` runs it after `Test` and before `Gns3Range -Dev`.
+- Build: new `Invoke-Build RegistryCheck -Version X.Y.Z [-TimeoutMinutes 15]` task polls `https://registry.terraform.io/v1/providers/JerryBalmer1/gns3` every 30 seconds, printing each poll, until `.version` equals `-Version`, and fails on timeout. Run it after pushing a release tag and before pushing `main`.
 
 ## 0.3.0 - 2026-11-04
 

@@ -1,8 +1,13 @@
 [CmdletBinding()]
 Param(
     # Gns3Install: the GNS3 release to install, x.y.z or 'latest'.
+    # RegistryCheck: the provider version to wait for on the Terraform Registry, x.y.z (required).
     [string]
     $Version = 'latest',
+
+    # RegistryCheck: how long to poll the Registry before failing.
+    [int]
+    $TimeoutMinutes = 15,
 
     # Gns3Install: download and run the installer even when GNS3 is already installed.
     [switch]
@@ -1011,6 +1016,42 @@ $GoreleaserVersion = 'v2.13.3'
 task GoreleaserCheck {
     Invoke-Native go run, "github.com/goreleaser/goreleaser/v2@$GoreleaserVersion", check
     Write-Host "goreleaser $GoreleaserVersion check passed on .goreleaser.yml." -ForegroundColor Green
+}
+
+# Waits for a release to reach the Terraform Registry after the owner pushes its tag: polls the
+# Registry's provider endpoint (its .version is the latest published release) every 30 seconds,
+# prints each poll, and fails when .version has not become -Version within -TimeoutMinutes.
+# A failed request is printed and polled again, not fatal. Read-only; changes nothing.
+task RegistryCheck {
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') {
+        throw "RegistryCheck needs -Version X.Y.Z (the release to wait for), got '$Version'. Example: Invoke-Build RegistryCheck -Version 0.3.0"
+    }
+    if ($TimeoutMinutes -lt 1) {
+        throw "RegistryCheck -TimeoutMinutes must be 1 or more, got $TimeoutMinutes."
+    }
+    $url = 'https://registry.terraform.io/v1/providers/JerryBalmer1/gns3'
+    $interval = 30
+    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    $poll = 0
+    while ($true) {
+        $poll++
+        $stamp = Get-Date -Format 'HH:mm:ss'
+        try {
+            $seen = (Invoke-RestMethod -Uri $url -TimeoutSec 30 -ErrorAction Stop).version
+            Write-Host "[$stamp] poll ${poll}: Registry .version = $seen (want $Version)"
+            if ($seen -eq $Version) {
+                Write-Host "RegistryCheck: JerryBalmer1/gns3 $Version is on the Terraform Registry." -ForegroundColor Green
+                return
+            }
+        }
+        catch {
+            Write-Host "[$stamp] poll ${poll}: request to $url failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+        if ((Get-Date).AddSeconds($interval) -gt $deadline) {
+            throw "RegistryCheck: $url did not report version $Version within $TimeoutMinutes minute(s) ($poll poll(s)). Check the Release workflow run for the v$Version tag."
+        }
+        Start-Sleep -Seconds $interval
+    }
 }
 
 # The acceptance tests against a live server. Starts one with -AutoStart when nothing answers,

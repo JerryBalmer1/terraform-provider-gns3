@@ -9,7 +9,7 @@ Generic (copy to any Invoke-Build repo):
 - **Stop and ask** if a probe disagrees with the docs, a task fails twice, the change touches files the prompt did not name, anything would be deleted, or a version bump would be breaking.
 - **Never run `git commit`, `git push` or `git tag`.** Edit and stage only. `.claude/settings.json` blocks them with a PreToolUse hook.
 - **Every task ends with the report template** (`.claude/skills/report-template/SKILL.md`).
-- **Tooling gaps are reported, not worked around.** When an Invoke-Build task fails, lacks a switch or would force a raw command, name it under "Tooling gaps" instead of running the raw command. Skills: `.claude/skills/` (build-and-verify, release-prep, docs, report-template; repo-specific: probe, add-scenario).
+- **Tooling gaps are reported, not worked around.** When an Invoke-Build task fails, lacks a switch or would force a raw command, name it under "Tooling gaps" instead of running the raw command. Skills: `.claude/skills/`, entry point **tf-provider** (the router; load it first for any provider work: it lists the leaf skills tf-provider-kinds, tf-provider-layout, tf-provider-go, tf-provider-testing and tf-provider-release, with when to load each, plus the non-negotiable rules), then build-and-verify, release-prep, docs, report-template; repo-specific: probe, add-scenario. The tf-provider skills check every fact against this repo's code and the pinned modules, mark what they could not check "unverified", and link to the task skills instead of repeating them.
 - **Hooks:** `Invoke-Build Setup` sets `core.hooksPath=.githooks` (and `hooks.rangeTask`) once per clone, so `git push` runs `.githooks/pre-push`: a tag runs `Release`, `main` runs `Lint, Test, Gns3Range`, any other branch runs `Lint, Test`.
 
 Repo-specific:
@@ -84,7 +84,9 @@ LICENSE (Apache-2.0)  NOTICE
 ```
 templates/                    generic tfplugindocs templates (see above)
 .claude/settings.json         PreToolUse hook: blocks git commit/push/tag (.claude/hooks/block-git-write.ps1)
-.claude/skills/<name>/        agent skills: build-and-verify, release-prep, docs, report-template, probe, add-scenario
+.claude/skills/<name>/        agent skills: tf-provider (entry point, router), tf-provider-kinds (+ references/),
+                              tf-provider-layout, tf-provider-go, tf-provider-testing, tf-provider-release,
+                              build-and-verify, release-prep, docs, report-template, probe, add-scenario
 .githooks/pre-push            build before push; enabled by Invoke-Build Setup
 ```
 
