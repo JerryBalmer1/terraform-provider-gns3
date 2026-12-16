@@ -1,0 +1,32 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/900601b6-ffc1-4ec8-b994-dba0a79ad98f/open"
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "name": "tf-probe-auto",
+      "project_id": "900601b6-ffc1-4ec8-b994-dba0a79ad98f",
+      "path": "/root/GNS3/projects/900601b6-ffc1-4ec8-b994-dba0a79ad98f",
+      "auto_close": true,
+      "auto_open": false,
+      "auto_start": true,
+      "scene_height": 1000,
+      "scene_width": 2000,
+      "zoom": 100,
+      "show_layers": false,
+      "snap_to_grid": false,
+      "show_grid": false,
+      "grid_size": 75,
+      "drawing_grid_size": 25,
+      "show_interface_labels": false,
+      "supplier": null,
+      "variables": null,
+      "status": "opened",
+      "filename": "tf-probe-auto.gns3"
+    }
+  }
+}

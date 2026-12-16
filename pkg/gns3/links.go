@@ -76,7 +76,7 @@ func linkPath(projectID, linkID string) string {
 
 // ListLinks is GET /v2/projects/{project_id}/links.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinks.html
-func (c *v2Client) ListLinks(ctx context.Context, projectID string) ([]Link, error) {
+func (c *restCore) ListLinks(ctx context.Context, projectID string) ([]Link, error) {
 	var out []Link
 	if err := c.do(ctx, http.MethodGet, linksPath(projectID), nil, &out); err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ func (c *v2Client) ListLinks(ctx context.Context, projectID string) ([]Link, err
 
 // GetLink is GET /v2/projects/{project_id}/links/{link_id}.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkid.html
-func (c *v2Client) GetLink(ctx context.Context, projectID, linkID string) (*Link, error) {
+func (c *restCore) GetLink(ctx context.Context, projectID, linkID string) (*Link, error) {
 	var out Link
 	if err := c.do(ctx, http.MethodGet, linkPath(projectID, linkID), nil, &out); err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ func (c *v2Client) GetLink(ctx context.Context, projectID, linkID string) (*Link
 
 // CreateLink is POST /v2/projects/{project_id}/links (201).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinks.html
-func (c *v2Client) CreateLink(ctx context.Context, projectID string, req LinkCreateRequest) (*Link, error) {
+func (c *restCore) CreateLink(ctx context.Context, projectID string, req LinkCreateRequest) (*Link, error) {
 	var out Link
 	if err := c.do(ctx, http.MethodPost, linksPath(projectID), req, &out); err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func (c *v2Client) CreateLink(ctx context.Context, projectID string, req LinkCre
 
 // UpdateLink is PUT /v2/projects/{project_id}/links/{link_id} (documented as 201).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkid.html
-func (c *v2Client) UpdateLink(ctx context.Context, projectID, linkID string, req LinkUpdateRequest) (*Link, error) {
+func (c *restCore) UpdateLink(ctx context.Context, projectID, linkID string, req LinkUpdateRequest) (*Link, error) {
 	var out Link
 	if err := c.do(ctx, http.MethodPut, linkPath(projectID, linkID), req, &out); err != nil {
 		return nil, err
@@ -116,7 +116,7 @@ func (c *v2Client) UpdateLink(ctx context.Context, projectID, linkID string, req
 
 // DeleteLink is DELETE /v2/projects/{project_id}/links/{link_id} (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkid.html
-func (c *v2Client) DeleteLink(ctx context.Context, projectID, linkID string) error {
+func (c *restCore) DeleteLink(ctx context.Context, projectID, linkID string) error {
 	return c.do(ctx, http.MethodDelete, linkPath(projectID, linkID), nil, nil)
 }
 
@@ -125,7 +125,7 @@ func (c *v2Client) DeleteLink(ctx context.Context, projectID, linkID string) err
 // running device on this link" while no node on the link is started, and 409
 // "Packet capture is already active on port 0" on a second start.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkidstartcapture.html
-func (c *v2Client) StartCapture(ctx context.Context, projectID, linkID string, req CaptureStartRequest) (*Link, error) {
+func (c *restCore) StartCapture(ctx context.Context, projectID, linkID string, req CaptureStartRequest) (*Link, error) {
 	var out Link
 	if err := c.do(ctx, http.MethodPost, linkPath(projectID, linkID)+"/start_capture", req, &out); err != nil {
 		return nil, err
@@ -137,7 +137,7 @@ func (c *v2Client) StartCapture(ctx context.Context, projectID, linkID string, r
 // (201, the link). 2.2.61 answers 201 for a link that is not capturing too, and
 // keeps capture_file_name and capture_file_path on the link.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/link/projectsprojectidlinkslinkidstopcapture.html
-func (c *v2Client) StopCapture(ctx context.Context, projectID, linkID string) (*Link, error) {
+func (c *restCore) StopCapture(ctx context.Context, projectID, linkID string) (*Link, error) {
 	var out Link
 	if err := c.do(ctx, http.MethodPost, linkPath(projectID, linkID)+"/stop_capture", struct{}{}, &out); err != nil {
 		return nil, err

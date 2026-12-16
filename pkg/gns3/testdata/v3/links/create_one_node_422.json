@@ -1,0 +1,23 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/links",
+    "body": {
+      "nodes": [
+        {
+          "port_number": 0,
+          "adapter_number": 0,
+          "node_id": "76d31bf7-4b7c-4459-aa13-08f169350f78"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "message": "1 validation error:\n  {'type': 'too_short', 'loc': ('body', 'nodes'), 'msg': 'List should have at least 2 items after validation, not 1', 'input': [{'port_number': 0, 'adapter_number': 0, 'node_id': '76d31bf7-4b7c-4459-aa13-08f169350f78'}], 'ctx': {'field_type': 'List', 'min_length': 2, 'actual_length': 1}}\n\n  File \"/usr/local/lib/python3.12/site-packages/gns3server/api/routes/controller/links.py\", line 79, in create_link\n    POST /v3/projects/{project_id}/links"
+    }
+  }
+}

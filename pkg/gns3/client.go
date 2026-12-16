@@ -117,18 +117,46 @@ func IsNotFound(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound
 }
 
-// v2Client implements Client against GNS3 server 2.2.x.
-type v2Client struct {
+// restCore is what the v2 and v3 clients share: the HTTP transport and every
+// call whose path and bodies are the same on both generations. Paths in this
+// package are written in their v2 form ("/v2/projects/..."); prefix replaces
+// the leading "/v2" when the request is sent, so a v3 client reaches
+// "/v3/projects/...". A call whose v3 form differs is overridden on v3Client
+// (see v3.go); docs/api-v3-map.md lists them.
+type restCore struct {
 	cfg        Config
 	baseURL    string
 	httpClient *http.Client
+	preflight  func(ctx context.Context, method, endpoint string) error
+	prefix     string // "/v2" or "/v3"
+	// authorize adds credentials to a request; nil sends none.
+	authorize func(ctx context.Context, req *http.Request) error
 }
 
-var _ Client = (*v2Client)(nil)
+// v2Client implements Client against GNS3 server 2.2.x.
+type v2Client struct{ *restCore }
 
-// NewV2 returns a Client for the GNS3 2.2.x REST API (/v2). Config.Token is
-// ignored; v2 authenticates with HTTP Basic auth when Username is set.
-func NewV2(cfg Config) Client {
+var _ Client = (*v2Client)(nil)
+var _ Gated = (*restCore)(nil)
+
+// Gated is implemented by clients that can run a check before their first
+// real request. Building a client makes no network call; the provider uses
+// the gate to check the server version once, on the first operation that
+// needs the server.
+type Gated interface {
+	// SetPreflight installs f. f runs before every request except
+	// GET /v2/version and GET /v3/version, with the method and endpoint about
+	// to be sent; a non-nil error is returned in place of the request. Call it
+	// before the client is shared.
+	SetPreflight(f func(ctx context.Context, method, endpoint string) error)
+}
+
+// SetPreflight implements Gated.
+func (c *restCore) SetPreflight(f func(ctx context.Context, method, endpoint string) error) {
+	c.preflight = f
+}
+
+func newCore(cfg Config, prefix string) *restCore {
 	timeout := cfg.Timeout
 	if timeout == 0 {
 		timeout = 2 * time.Minute
@@ -137,18 +165,32 @@ func NewV2(cfg Config) Client {
 	if cfg.InsecureSkipVerify {
 		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
 	}
-	return &v2Client{
+	return &restCore{
 		cfg:        cfg,
 		baseURL:    cfg.BaseURL(),
 		httpClient: &http.Client{Transport: transport, Timeout: timeout},
+		prefix:     prefix,
 	}
+}
+
+// NewV2 returns a Client for the GNS3 2.2.x REST API (/v2). Config.Token is
+// ignored; v2 authenticates with HTTP Basic auth when Username is set.
+func NewV2(cfg Config) Client {
+	core := newCore(cfg, "/v2")
+	if cfg.Username != "" {
+		core.authorize = func(_ context.Context, req *http.Request) error {
+			req.SetBasicAuth(cfg.Username, cfg.Password)
+			return nil
+		}
+	}
+	return &v2Client{core}
 }
 
 func (c *v2Client) APIVersion() string { return "v2" }
 
 // do sends one request. body is JSON-encoded when non-nil; out is decoded from
 // a 2xx response body when non-nil. Any non-2xx status becomes an *APIError.
-func (c *v2Client) do(ctx context.Context, method, endpoint string, body, out any) error {
+func (c *restCore) do(ctx context.Context, method, endpoint string, body, out any) error {
 	var sent []byte
 	if body != nil {
 		buf, err := json.Marshal(body)
@@ -172,7 +214,7 @@ func (c *v2Client) do(ctx context.Context, method, endpoint string, body, out an
 
 // send sends one request with a raw body (none when body is nil) and returns
 // the 2xx response body. Any non-2xx status becomes an *APIError.
-func (c *v2Client) send(ctx context.Context, method, endpoint string, body []byte, contentType string) ([]byte, int, error) {
+func (c *restCore) send(ctx context.Context, method, endpoint string, body []byte, contentType string) ([]byte, int, error) {
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
@@ -183,7 +225,15 @@ func (c *v2Client) send(ctx context.Context, method, endpoint string, body []byt
 // sendStream is send with a streamed body. size is the body length, or -1
 // when it is unknown or the reader reports it itself; errBody is what an
 // APIError quotes as the request body.
-func (c *v2Client) sendStream(ctx context.Context, hc *http.Client, method, endpoint string, body io.Reader, size int64, contentType, errBody string) ([]byte, int, error) {
+func (c *restCore) sendStream(ctx context.Context, hc *http.Client, method, endpoint string, body io.Reader, size int64, contentType, errBody string) ([]byte, int, error) {
+	if c.prefix != "/v2" && strings.HasPrefix(endpoint, "/v2/") {
+		endpoint = c.prefix + endpoint[len("/v2"):]
+	}
+	if c.preflight != nil && !(method == http.MethodGet && (endpoint == "/v2/version" || endpoint == "/v3/version")) {
+		if err := c.preflight(ctx, method, endpoint); err != nil {
+			return nil, 0, err
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+endpoint, body)
 	if err != nil {
 		return nil, 0, fmt.Errorf("GNS3 API %s %s: building request: %w", method, endpoint, err)
@@ -198,8 +248,10 @@ func (c *v2Client) sendStream(ctx context.Context, hc *http.Client, method, endp
 	if c.cfg.UserAgent != "" {
 		req.Header.Set("User-Agent", c.cfg.UserAgent)
 	}
-	if c.cfg.Username != "" {
-		req.SetBasicAuth(c.cfg.Username, c.cfg.Password)
+	if c.authorize != nil {
+		if err := c.authorize(ctx, req); err != nil {
+			return nil, 0, fmt.Errorf("GNS3 API %s %s: authenticating: %w", method, endpoint, err)
+		}
 	}
 
 	resp, err := hc.Do(req)

@@ -1,0 +1,71 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/nodes",
+    "body": {
+      "name": "PC1",
+      "node_type": "vpcs",
+      "compute_id": "local",
+      "x": 10,
+      "y": 20
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "compute_id": "local",
+      "name": "PC1",
+      "node_type": "vpcs",
+      "node_id": "76d31bf7-4b7c-4459-aa13-08f169350f78",
+      "console": 5000,
+      "console_type": "telnet",
+      "console_auto_start": false,
+      "aux": null,
+      "aux_type": null,
+      "properties": {
+        "compute_id": "local",
+        "usage": null
+      },
+      "label": {
+        "text": "PC1",
+        "style": null,
+        "x": null,
+        "y": -40,
+        "rotation": 0
+      },
+      "symbol": ":/symbols/computer.svg",
+      "x": 10,
+      "y": 20,
+      "z": 1,
+      "locked": false,
+      "port_name_format": "Ethernet{0}",
+      "port_segment_size": 0,
+      "first_port_name": null,
+      "custom_adapters": [],
+      "template_id": null,
+      "project_id": "ef370130-2641-4a30-bbd1-f95b48d293d3",
+      "node_directory": "/root/GNS3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/project-files/vpcs/76d31bf7-4b7c-4459-aa13-08f169350f78",
+      "status": "stopped",
+      "command_line": "",
+      "width": 65,
+      "height": 59,
+      "ports": [
+        {
+          "name": "Ethernet0",
+          "short_name": "e0",
+          "adapter_number": 0,
+          "adapter_type": null,
+          "port_number": 0,
+          "link_type": "ethernet",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "mac_address": null
+        }
+      ],
+      "console_host": "0.0.0.0"
+    }
+  }
+}

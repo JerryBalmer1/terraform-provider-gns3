@@ -1,0 +1,19 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/snapshots"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "name": "snap1",
+        "snapshot_id": "fee32727-fbb7-40d6-ae5c-db4e5896322d",
+        "project_id": "ef370130-2641-4a30-bbd1-f95b48d293d3",
+        "created_at": 1797389437
+      }
+    ]
+  }
+}

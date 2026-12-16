@@ -80,7 +80,7 @@ Follow the [probe](../probe/SKILL.md) skill, which covers:
 - an isolated server from `Invoke-Build Gns3Start`;
 - `tf-probe-` names;
 - the cleanup order;
-- `Invoke-Build RecordFixture -Name <area>/<name> -Method <verb> -Path <path> [-Body <json>] [-Source <docs URL>] [-ExpectStatus <n>]`, which refuses a server Gns3Start didn't start and a new fixture without `-Source`;
+- `Invoke-Build RecordFixture -Name <area>/<name> -Method <verb> -Path <path> [-Body <json> | -BodyFile <path>] [-Source <docs URL>] [-ExpectStatus <n>] [-Notes <text>]`, which refuses a server Gns3Start didn't start and a new fixture without `-Source`. `-Body` is a JSON request body; `-BodyFile` sends a UTF-8 file's bytes as `application/octet-stream` and records them as the request `text` (node-file writes); the two are alternatives. `-ExpectStatus` records a call meant to fail (for example 403 on a closed project) and writes nothing when the server answers another status. `-Notes` writes the fixture's `_notes` at record time (what differs from the docs sample) and replaces any `_notes` kept from an old fixture;
 - recording the finding in `docs/api-drift.md`.
 
 ## Scenario harness

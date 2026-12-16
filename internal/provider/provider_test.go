@@ -59,7 +59,7 @@ func accEnv(t *testing.T) testEnv {
 		t.Fatalf("resolving GNS3_* environment: %v", diags)
 	}
 	return testEnv{
-		client:       gns3.NewV2(cfg),
+		client:       gns3.New(cfg),
 		providerWith: func(extra string) string { return "provider \"gns3\" {\n  " + extra + "\n}\n" },
 	}
 }
@@ -177,7 +177,6 @@ func TestResolveConfigErrors(t *testing.T) {
 		"bad env port":      {nullProviderModel(), map[string]string{"GNS3_PORT": "eighty"}, "Invalid GNS3_PORT"},
 		"port out of range": {withPort(70000), nil, "Invalid GNS3 port"},
 		"password only":     {nullProviderModel(), map[string]string{"GNS3_PASSWORD": "pw"}, "GNS3 password without username"},
-		"unknown host":      {withUnknownHost(), nil, "Unknown GNS3 provider argument"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -196,18 +195,12 @@ func withPort(p int64) providerModel {
 	return m
 }
 
-func withUnknownHost() providerModel {
-	m := nullProviderModel()
-	m.Host = types.StringUnknown()
-	return m
-}
-
 func TestProviderUnreachableServer(t *testing.T) {
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: protoV6Factories,
 		Steps: []resource.TestStep{{
 			Config:      "provider \"gns3\" {\n  host = \"127.0.0.1\"\n  port = 1\n}\ndata \"gns3_version\" \"v\" {}\n",
-			ExpectError: regexp.MustCompile(`(?s)Cannot reach the GNS3 server.*GET /v2/version`),
+			ExpectError: regexp.MustCompile(`(?s)GET /v2/version.*connect`),
 		}},
 	})
 }

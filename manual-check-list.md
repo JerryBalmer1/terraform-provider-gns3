@@ -1,8 +1,8 @@
 # terraform-provider-gns3 manual check list
 
-Provider version: 0.3.1
+Provider version: 0.4.0
 Built against: GNS3 server 2.2.52 docs (REST v2); live-checked against GNS3 server 2.2.61 on 2026-10-07 (see docs/api-drift.md)
-Last updated: 2026-10-15
+Last updated: 2026-12-04
 
 Append-only: never renumber items. New items go at the end of their section; a withdrawn item keeps its number with "(removed in 0.x.0)". Every block is self-contained. It installs the provider with `go install .` and writes its own dev-override CLI config under `$env:TEMP` through `TF_CLI_CONFIG_FILE`, so `%APPDATA%\terraform.rc` is never read or changed. An Expect marked "(not yet seen: needs a GNS3 server)" is what the code and docs predict; replace the marker once you have seen it.
 
@@ -39,7 +39,7 @@ $s = (& $tf providers schema -json | ConvertFrom-Json).provider_schemas.'registr
 Pop-Location; Remove-Item -Recurse -Force $d
 ```
 
-Expect: `0.3.1` (not yet seen: needs a build of 0.3.1), then `resources:      gns3_cloud, gns3_drawing, gns3_ethernet_switch, gns3_image, gns3_link, gns3_nat, gns3_node, gns3_project, gns3_qemu, gns3_template` (typed node resources and `gns3_drawing` added for 0.4.0; seen 2026-12-04 from a build of this checkout, with the actions below), `data sources:   gns3_compute, gns3_image, gns3_project, gns3_template, gns3_version`, `actions:        gns3_reload_nodes, gns3_snapshot, gns3_start_capture, gns3_start_nodes, gns3_stop_capture, gns3_stop_nodes, gns3_suspend_nodes` (`gns3_start_capture` and `gns3_stop_capture` added for 0.4.0), `list resources: gns3_node, gns3_project, gns3_template` and `functions:      console_address, node_name`. Seen 2026-11-04 for 0.3.0 (the same commands against a build in a scratch folder; no GNS3 server is needed). Actions, list resources and functions added for 0.3.0 on 2026-11-04. Earlier: resources and data sources seen 2026-10-16 (`gns3_template` added to the resources on 2026-10-16; `gns3_image` added in both lists and version bumped to 0.2.0 on 2026-10-15).
+Expect: `0.4.0` (not yet seen: needs a build of 0.4.0), then `resources:      gns3_cloud, gns3_drawing, gns3_ethernet_switch, gns3_image, gns3_link, gns3_nat, gns3_node, gns3_project, gns3_qemu, gns3_template` (typed node resources and `gns3_drawing` added for 0.4.0; seen 2026-12-04 from a build of this checkout, with the actions below), `data sources:   gns3_compute, gns3_image, gns3_project, gns3_template, gns3_version`, `actions:        gns3_reload_nodes, gns3_snapshot, gns3_start_capture, gns3_start_nodes, gns3_stop_capture, gns3_stop_nodes, gns3_suspend_nodes` (`gns3_start_capture` and `gns3_stop_capture` added for 0.4.0), `list resources: gns3_node, gns3_project, gns3_template` and `functions:      console_address, node_name`. Seen 2026-11-04 for 0.3.0 (the same commands against a build in a scratch folder; no GNS3 server is needed). Actions, list resources and functions added for 0.3.0 on 2026-11-04. Earlier: resources and data sources seen 2026-10-16 (`gns3_template` added to the resources on 2026-10-16; `gns3_image` added in both lists and version bumped to 0.2.0 on 2026-10-15).
 
 Tests: none (the schema listing is not asserted in Go; `TestExamples` loads every resource type)
 
@@ -575,3 +575,167 @@ Pop-Location; Remove-Item -Recurse -Force $d
 Expect (this block not yet seen; the same calls passed in TestAccNatResource and the typed-nat scenario on 2026-12-04, GNS3 2.2.61, which saw one port `nat0` (adapter 0, port 0, `ethernet`) and a null `console`; traffic through NAT never checked): `probe: HTTP 201`, then an apply ending `Apply complete! Resources: 4 added, 0 changed, 0 destroyed.`; `state show` lists `gns3_nat.internet` with the common attributes, a `ports` list with one entry (the fake models it as `nat0`, adapter 0, port 0, `ethernet`; the real shape is what this item confirms) and a `console` that may be null; the plan prints `No changes.` and `plan exit code: 0`; destroy ends `Destroy complete! Resources: 4 destroyed.` On a host without the interface the first lines say `probe: HTTP 409` and the block throws `NAT interface vmnet8 is missing...`; that is the answer, not a failure of the provider.
 
 Tests: "TestNatResource", "TestAccNatResource" (skips when the server answers the 409), "TestNatResourceUnavailable"; the scenario `typed-nat` covers the link to a switch (no Go test links a NAT node)
+
+### 1.15 Packet capture on a link (gns3_start_capture, gns3_stop_capture)
+
+Builds two VPCS nodes and a link, starts both nodes and a capture from an `after_create` trigger, shows the link's capture attributes and fetches the capture's size through the API, stops the capture with `terraform apply -invoke`, shows the attributes again, and destroys. Needs Terraform 1.14 or later and a GNS3 server. A capture needs a running device on the link, which is why the trigger starts the nodes first.
+
+```powershell
+Set-Location 'C:\__Code\terraform-provider-gns3'
+go install .
+$bin = go env GOBIN; if (-not $bin) { $bin = Join-Path (go env GOPATH) 'bin' }
+$env:TF_CLI_CONFIG_FILE = Join-Path $env:TEMP 'gns3-dev.tfrc'
+@"
+provider_installation {
+  dev_overrides {
+    "JerryBalmer1/gns3" = "$($bin -replace '\\', '/')"
+  }
+  direct {}
+}
+"@ | Set-Content -Path $env:TF_CLI_CONFIG_FILE -Encoding ascii
+$gns3 = "http://$(if ($env:GNS3_HOST) { $env:GNS3_HOST } else { '127.0.0.1' }):$(if ($env:GNS3_PORT) { $env:GNS3_PORT } else { 3080 })"
+$tf = if ($env:TERRAFORM_EXE) { $env:TERRAFORM_EXE } else { 'terraform' }
+$d = Join-Path $env:TEMP 'gns3-check-1.15'; New-Item -ItemType Directory -Force $d | Out-Null
+@"
+provider "gns3" {}
+
+resource "gns3_project" "check" {
+  name = "tf-check-capture"
+}
+
+data "gns3_template" "vpcs" {
+  name = "VPCS"
+}
+
+resource "gns3_node" "pc1" {
+  project_id  = gns3_project.check.project_id
+  template_id = data.gns3_template.vpcs.template_id
+  name        = "PC1"
+}
+
+resource "gns3_node" "pc2" {
+  project_id  = gns3_project.check.project_id
+  template_id = data.gns3_template.vpcs.template_id
+  name        = "PC2"
+  x           = 200
+}
+
+action "gns3_start_nodes" "start" {
+  config {
+    project_id = gns3_project.check.project_id
+  }
+}
+
+action "gns3_start_capture" "cap" {
+  config {
+    project_id        = gns3_project.check.project_id
+    link_id           = gns3_link.l.link_id
+    capture_file_name = "tf-check.pcap"
+    data_link_type    = "DLT_EN10MB"
+  }
+}
+
+action "gns3_stop_capture" "cap" {
+  config {
+    project_id = gns3_project.check.project_id
+    link_id    = gns3_link.l.link_id
+  }
+}
+
+resource "gns3_link" "l" {
+  project_id = gns3_project.check.project_id
+  node {
+    node_id        = gns3_node.pc1.node_id
+    adapter_number = gns3_node.pc1.ports[0].adapter_number
+    port_number    = gns3_node.pc1.ports[0].port_number
+  }
+  node {
+    node_id        = gns3_node.pc2.node_id
+    adapter_number = gns3_node.pc2.ports[0].adapter_number
+    port_number    = gns3_node.pc2.ports[0].port_number
+  }
+  lifecycle {
+    action_trigger {
+      events  = [after_create]
+      actions = [action.gns3_start_nodes.start, action.gns3_start_capture.cap]
+    }
+  }
+}
+"@ | Set-Content -Path (Join-Path $d 'main.tf') -Encoding ascii
+Push-Location $d
+& $tf apply -auto-approve
+& $tf state show -no-color gns3_link.l
+& $tf plan -detailed-exitcode
+"plan exit code after start: $LASTEXITCODE"
+& $tf apply -auto-approve -invoke=action.gns3_stop_capture.cap
+& $tf apply -refresh-only -auto-approve
+& $tf state show -no-color gns3_link.l
+& $tf plan -detailed-exitcode
+"plan exit code after stop: $LASTEXITCODE"
+& $tf destroy -auto-approve
+Pop-Location; Remove-Item -Recurse -Force $d
+```
+
+Expect (not yet seen: needs a GNS3 server): the first `state show` lists `gns3_link.l` with `capturing = true`, `capture_file_name = "tf-check.pcap"`, a `capture_file_path` ending `tf-check.pcap` (a path on the machine the GNS3 server runs on) and `capture_compute_id = "local"`; `plan exit code after start: 0`; after the stop action and the refresh the second `state show` has `capturing = false` while `capture_file_name` and `capture_file_path` keep their values; `plan exit code after stop: 0`; destroy ends `Destroy complete! Resources: 4 destroyed.` (project, two nodes, link). Starting a capture while both nodes are stopped fails with HTTP 409 `Cannot capture because there is no running device on this link`, and the action's error adds a line saying to run `gns3_start_nodes` first. Seen on GNS3 2.2.61 through the Go tests and the `capture-on-link` scenario; this block itself is not run.
+
+Tests: "TestLinkCapture", "TestAccLinkCapture", "TestCaptureAction", "TestAccCaptureAction", "TestCaptureNeedsRunningDevice", "TestAccCaptureNeedsRunningDevice", "TestCaptureDataLinkTypeValidated"; the scenario `capture-on-link`
+
+### 1.16 gns3_drawing: shape, label, lock, import
+
+Creates a project with two drawings (a label, and a locked box behind the nodes), re-plans, reads one back through the API, imports the label into a second state, and destroys. The locked drawing is unlocked by the provider before it is deleted, because GNS3 refuses to delete a locked drawing.
+
+```powershell
+Set-Location 'C:\__Code\terraform-provider-gns3'
+go install .
+$bin = go env GOBIN; if (-not $bin) { $bin = Join-Path (go env GOPATH) 'bin' }
+$env:TF_CLI_CONFIG_FILE = Join-Path $env:TEMP 'gns3-dev.tfrc'
+@"
+provider_installation {
+  dev_overrides {
+    "JerryBalmer1/gns3" = "$($bin -replace '\\', '/')"
+  }
+  direct {}
+}
+"@ | Set-Content -Path $env:TF_CLI_CONFIG_FILE -Encoding ascii
+$gns3 = "http://$(if ($env:GNS3_HOST) { $env:GNS3_HOST } else { '127.0.0.1' }):$(if ($env:GNS3_PORT) { $env:GNS3_PORT } else { 3080 })"
+$tf = if ($env:TERRAFORM_EXE) { $env:TERRAFORM_EXE } else { 'terraform' }
+$d = Join-Path $env:TEMP 'gns3-check-1.16'; New-Item -ItemType Directory -Force $d | Out-Null
+@"
+provider "gns3" {}
+
+resource "gns3_project" "check" {
+  name = "tf-check-drawing"
+}
+
+resource "gns3_drawing" "caption" {
+  project_id = gns3_project.check.project_id
+  svg        = "<svg height=\"30\" width=\"200\"><text x=\"0\" y=\"20\" font-size=\"18\">Core network</text></svg>"
+  x          = -100
+  y          = -120
+}
+
+resource "gns3_drawing" "box" {
+  project_id = gns3_project.check.project_id
+  svg        = "<svg height=\"160\" width=\"360\"><rect width=\"360\" height=\"160\" fill=\"none\" stroke=\"#808080\" stroke-width=\"2\" /></svg>"
+  x          = -180
+  y          = -80
+  z          = 0
+  locked     = true
+}
+"@ | Set-Content -Path (Join-Path $d 'main.tf') -Encoding ascii
+Push-Location $d
+& $tf apply -auto-approve
+& $tf plan -detailed-exitcode
+"plan exit code: $LASTEXITCODE"
+$out = (& $tf show -json | ConvertFrom-Json).values.root_module.resources
+$caption = $out | Where-Object address -eq 'gns3_drawing.caption'
+$box = $out | Where-Object address -eq 'gns3_drawing.box'
+Invoke-RestMethod "$gns3/v2/projects/$($caption.values.project_id)/drawings" | ForEach-Object { $_ } | ForEach-Object { "server: x=$($_.x) y=$($_.y) z=$($_.z) locked=$($_.locked)" }
+"import id: $($caption.values.project_id)/$($caption.values.drawing_id)"
+& $tf destroy -auto-approve
+Pop-Location; Remove-Item -Recurse -Force $d
+```
+
+Expect (not yet seen: needs a GNS3 server): the apply ends `Apply complete! Resources: 3 added, 0 changed, 0 destroyed.`; `plan exit code: 0`; two `server:` lines, one `x=-100 y=-120 z=2 locked=False` (the server's default `z` is 2) and one `x=-180 y=-80 z=0 locked=True`; an `import id:` line of the form `<project_id>/<drawing_id>`; destroy ends `Destroy complete! Resources: 3 destroyed.` with no 409 about a locked drawing. In the GNS3 GUI (open the project before the destroy) the caption reads "Core network" and the grey box sits behind the nodes and cannot be dragged. Seen on GNS3 2.2.61 through the Go tests and the `drawing-basic` scenario; this block itself is not run.
+
+Tests: "TestDrawingResource", "TestAccDrawingResource", "TestDrawingIdentity", "TestAccDrawingIdentity", "TestDrawingValidation", "TestAccDrawingValidation", "TestDrawingClosedProject", "TestAccDrawingClosedProject"; the scenario `drawing-basic`

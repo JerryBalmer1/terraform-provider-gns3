@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -39,7 +40,7 @@ type gns3Provider struct {
 // New returns a provider factory for providerserver.
 func New(version string) func() provider.Provider {
 	return func() provider.Provider {
-		return &gns3Provider{version: version, newClient: gns3.NewV2}
+		return &gns3Provider{version: version, newClient: gns3.New}
 	}
 }
 
@@ -62,7 +63,9 @@ func (p *gns3Provider) Metadata(_ context.Context, _ provider.MetadataRequest, r
 func (p *gns3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages projects, nodes, links, templates and emulator images on a GNS3 server through its REST API. " +
-			"This release talks to GNS3 server 2.2.x over the v2 API (`/v2/...`). " +
+			"It talks to GNS3 server 2.2.x over the v2 API (`/v2/...`) and to a GNS3 3.x server over the v3 API (`/v3/...`); the provider asks the server which one it speaks on first use, and a server that does not answer while planning is a warning, not an error. " +
+			"On a 3.x server (tested on 3.0.6) these work: the resources `gns3_project`, `gns3_template`, `gns3_node` and `gns3_link`; the data sources `gns3_project`, `gns3_template` and `gns3_version`; the list resources `gns3_project`, `gns3_node` and `gns3_template`; the actions `gns3_start_nodes`, `gns3_stop_nodes`, `gns3_suspend_nodes`, `gns3_reload_nodes`, `gns3_start_capture` and `gns3_stop_capture`; and the functions. " +
+			"Nothing else is ported to 3.x yet: `gns3_ethernet_switch`, `gns3_nat`, `gns3_cloud`, `gns3_qemu`, `gns3_drawing`, `gns3_image`, the data sources `gns3_compute` and `gns3_image`, and the action `gns3_snapshot` fail on a 3.x server with an error that says so (see the v2 to v3 map in the repository's `docs/api-v3-map.md`). A 3.x server needs a login: set `token`, or `username` and `password`. " +
 			"It also provides actions for node power state (start, stop, suspend, reload) and snapshots (Terraform 1.14+), " +
 			"list resources for `terraform query` (Terraform 1.14+), and the functions `console_address` and `node_name` (Terraform 1.8+); resource identity needs Terraform 1.12+. " +
 			"A closed project hides its nodes and links from the API, so by default the provider opens a closed project (unless its `auto_start` is true) when a node, link or action needs it; see `open_closed_projects`. " +
@@ -83,7 +86,7 @@ func (p *gns3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 			},
 			"username": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "User for HTTP Basic auth (the `user` setting under `[Server]` with `auth = True` in `gns3_server.conf`). Environment: `GNS3_USERNAME`.",
+				MarkdownDescription: "User for HTTP Basic auth on a 2.2.x server (the `user` setting under `[Server]` with `auth = True` in `gns3_server.conf`), or the user to log in as on a 3.x server when `token` is empty. Environment: `GNS3_USERNAME`.",
 			},
 			"password": schema.StringAttribute{
 				Optional:            true,
@@ -94,7 +97,8 @@ func (p *gns3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 				Optional:  true,
 				Sensitive: true,
 				MarkdownDescription: "JWT bearer token for the GNS3 3.x v3 API. Environment: `GNS3_TOKEN`. " +
-					"Accepted for forward compatibility; this release speaks only the v2 API and ignores it, with a warning.",
+					"Used only against a 3.x server; when empty, `username` and `password` are used to log in (`POST /v3/access/users/login`). A 2.2.x server ignores it. " +
+					"The token is not refreshed. GNS3 3.0.6 issues tokens that last 24 hours (the server setting `jwt_access_token_expire_minutes`, default 1440), so a normal run does not outlive one; if the server's lifetime is shorter than a run, or you pass a `token` that has expired, the call fails with `GNS3 API <method> <endpoint> returned HTTP 401: Could not validate credentials` and the next `terraform plan` or `apply` logs in again.",
 			},
 			"insecure_skip_verify": schema.BoolAttribute{
 				Optional:            true,
@@ -113,16 +117,14 @@ func (p *gns3Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp 
 }
 
 // resolveConfig applies config value, then environment variable, then
-// default, for every provider argument. Unknown values are errors.
+// default, for every provider argument. An unknown value is not an error: it
+// resolves to the default here, and Configure (see unknownArgs) does not
+// contact the server while any connection argument is unknown.
 func resolveConfig(m providerModel, getenv func(string) string, diags *diag.Diagnostics) gns3.Config {
-	unknown := func(attr, env string) {
-		diags.AddAttributeError(path.Root(attr), "Unknown GNS3 provider argument",
-			fmt.Sprintf("%s is not known until apply. Set it to a literal or use the %s environment variable.", attr, env))
-	}
+	unknown := func(string, string) {}
 	str := func(v types.String, attr, env, def string) string {
 		if v.IsUnknown() {
-			unknown(attr, env)
-			return ""
+			return def
 		}
 		if !v.IsNull() {
 			return v.ValueString()
@@ -189,32 +191,33 @@ func (p *gns3Provider) Configure(ctx context.Context, req provider.ConfigureRequ
 		return
 	}
 	cfg.UserAgent = "terraform-provider-gns3/" + p.version
-	if cfg.Token != "" {
-		resp.Diagnostics.AddAttributeWarning(path.Root("token"), "GNS3 token ignored",
-			"token (or GNS3_TOKEN) is for the GNS3 3.x v3 API. This provider release speaks the v2 API "+
-				"(GNS3 server 2.2.x), which uses username and password, so the token is not sent.")
-	}
-
+	// An unknown open_closed_projects keeps its default (true): it never
+	// decides whether the server is contacted.
 	openClosed := true
-	switch {
-	case m.OpenClosedProjects.IsUnknown():
-		resp.Diagnostics.AddAttributeError(path.Root("open_closed_projects"), "Unknown GNS3 provider argument",
-			"open_closed_projects is not known until apply. Set it to a literal.")
-		return
-	case !m.OpenClosedProjects.IsNull():
+	if !m.OpenClosedProjects.IsNull() && !m.OpenClosedProjects.IsUnknown() {
 		openClosed = m.OpenClosedProjects.ValueBool()
 	}
 
+	// Building the client makes no network call. The gate checks the server
+	// version once, before the first request that needs the server.
 	c := p.newClient(cfg)
-	v, err := c.GetVersion(ctx)
-	if err != nil {
-		resp.Diagnostics.AddError("Cannot reach the GNS3 server",
-			fmt.Sprintf("Checked %s with GET /v2/version: %v\n\nThis provider release targets GNS3 server 2.2.x (API v2).", cfg.BaseURL(), err))
-		return
+	where := describeAddress(cfg, m, os.Getenv)
+	gate := &serverGate{client: c, where: where, unknown: unknownArgs(m)}
+	if g, ok := c.(gns3.Gated); ok {
+		g.SetPreflight(gate.check)
 	}
-	if !strings.HasPrefix(v.Version, "2.") {
-		resp.Diagnostics.AddWarning("Untested GNS3 server version",
-			fmt.Sprintf("%s reports GNS3 %s. This provider release was built against GNS3 server 2.2.52 (API v2).", cfg.BaseURL(), v.Version))
+	if len(gate.unknown) == 0 {
+		// One warning, never an error, when nothing answers yet: the server
+		// may be created later in this same apply.
+		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		_, err := c.GetVersion(probeCtx)
+		cancel()
+		if err != nil {
+			resp.Diagnostics.AddWarning("GNS3 server does not answer",
+				fmt.Sprintf("Nothing answered GET /v2/version at %s: %v\n\nPlanning does not need the server, so this is only a warning. "+
+					"An operation that needs the server fails until it answers (for example, when the server is created in the same apply, "+
+					"after it is up).", where, err))
+		}
 	}
 	data := &providerClient{Client: c, opener: newProjectOpener(c, openClosed)}
 	resp.ResourceData = data

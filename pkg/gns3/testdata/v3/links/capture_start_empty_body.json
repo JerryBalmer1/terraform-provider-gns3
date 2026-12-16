@@ -1,0 +1,54 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/e2204a0e-dca9-4543-b86d-cbbe282c32e3/links/163ef0d1-9867-4212-9cdc-2621e289b8a5/capture/start",
+    "body": {}
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "nodes": [
+        {
+          "node_id": "168d7553-ba37-416d-9713-c0961bd2dcfd",
+          "adapter_number": 0,
+          "port_number": 0,
+          "label": {
+            "text": "0/0",
+            "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
+            "x": null,
+            "y": null,
+            "rotation": null
+          }
+        },
+        {
+          "node_id": "d8ae543c-932b-465f-89f0-5738547e9834",
+          "adapter_number": 0,
+          "port_number": 0,
+          "label": {
+            "text": "0/0",
+            "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
+            "x": null,
+            "y": null,
+            "rotation": null
+          }
+        }
+      ],
+      "suspend": false,
+      "link_style": {
+        "color": null,
+        "width": null,
+        "type": null
+      },
+      "filters": {},
+      "link_id": "163ef0d1-9867-4212-9cdc-2621e289b8a5",
+      "project_id": "e2204a0e-dca9-4543-b86d-cbbe282c32e3",
+      "link_type": "ethernet",
+      "capturing": true,
+      "capture_file_name": "A_0-0_to_B_0-0.pcap",
+      "capture_file_path": "/root/GNS3/projects/e2204a0e-dca9-4543-b86d-cbbe282c32e3/project-files/captures/A_0-0_to_B_0-0.pcap",
+      "capture_compute_id": "local"
+    }
+  }
+}

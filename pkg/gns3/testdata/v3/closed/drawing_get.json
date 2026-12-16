@@ -1,0 +1,14 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/drawings/3b6e3076-deb1-43ab-8ee4-50ed6bb74dc0"
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "message": "The project is not opened"
+    }
+  }
+}

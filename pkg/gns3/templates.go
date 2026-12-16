@@ -122,7 +122,7 @@ func templatePath(templateID string) string { return "/v2/templates/" + pathEsca
 
 // ListTemplates is GET /v2/templates.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/template/templates.html
-func (c *v2Client) ListTemplates(ctx context.Context) ([]Template, error) {
+func (c *restCore) ListTemplates(ctx context.Context) ([]Template, error) {
 	var out []Template
 	if err := c.do(ctx, http.MethodGet, "/v2/templates", nil, &out); err != nil {
 		return nil, err
@@ -132,7 +132,7 @@ func (c *v2Client) ListTemplates(ctx context.Context) ([]Template, error) {
 
 // GetTemplate is GET /v2/templates/{template_id}.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/template/templatestemplateid.html
-func (c *v2Client) GetTemplate(ctx context.Context, templateID string) (*Template, error) {
+func (c *restCore) GetTemplate(ctx context.Context, templateID string) (*Template, error) {
 	var out Template
 	if err := c.do(ctx, http.MethodGet, templatePath(templateID), nil, &out); err != nil {
 		return nil, err
@@ -144,7 +144,7 @@ func (c *v2Client) GetTemplate(ctx context.Context, templateID string) (*Templat
 // type's own schema here (unknown keys and wrong types are 400) and fills in
 // every default.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/template/templates.html
-func (c *v2Client) CreateTemplate(ctx context.Context, req TemplateCreateRequest) (*Template, error) {
+func (c *restCore) CreateTemplate(ctx context.Context, req TemplateCreateRequest) (*Template, error) {
 	var out Template
 	if err := c.do(ctx, http.MethodPost, "/v2/templates", req, &out); err != nil {
 		return nil, err
@@ -156,7 +156,7 @@ func (c *v2Client) CreateTemplate(ctx context.Context, req TemplateCreateRequest
 // common fields here and stores any type-specific key as given
 // (docs/api-drift.md).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/template/templatestemplateid.html
-func (c *v2Client) UpdateTemplate(ctx context.Context, templateID string, req TemplateUpdateRequest) (*Template, error) {
+func (c *restCore) UpdateTemplate(ctx context.Context, templateID string, req TemplateUpdateRequest) (*Template, error) {
 	var out Template
 	if err := c.do(ctx, http.MethodPut, templatePath(templateID), req, &out); err != nil {
 		return nil, err
@@ -167,6 +167,6 @@ func (c *v2Client) UpdateTemplate(ctx context.Context, templateID string, req Te
 // DeleteTemplate is DELETE /v2/templates/{template_id}. A built-in template
 // answers 409 on 2.2.61 (docs/api-drift.md).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/template/templatestemplateid.html
-func (c *v2Client) DeleteTemplate(ctx context.Context, templateID string) error {
+func (c *restCore) DeleteTemplate(ctx context.Context, templateID string) error {
 	return c.do(ctx, http.MethodDelete, templatePath(templateID), nil, nil)
 }

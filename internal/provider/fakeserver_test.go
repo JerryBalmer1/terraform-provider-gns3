@@ -730,6 +730,7 @@ func (f *fakeGNS3) updateNode(w http.ResponseWriter, r *http.Request, n map[stri
 		}
 	}
 	consoleTypeBefore := n["console_type"]
+	oldName := n["name"]
 	if p := f.typedPre(n, body, false); p != nil {
 		fail(w, p.status, "%s", p.msg)
 		return
@@ -741,7 +742,34 @@ func (f *fakeGNS3) updateNode(w http.ResponseWriter, r *http.Request, n map[stri
 	}
 	mergeProperties(n, body)
 	f.typedPost(n, consoleTypeBefore)
+	if n["node_type"] == "dynamips" && n["name"] != oldName {
+		f.rewriteDynamipsConfigs(n, oldName)
+	}
 	reply(w, 200, n)
+}
+
+// rewriteDynamipsConfigs does to the config files what 2.2.61 does when a
+// dynamips router is renamed: the startup file's hostname line takes the new
+// name, and both the startup and the private file are written back with
+// Windows line ends (docs/api-drift.md, "Dynamips rename rewrites the startup
+// and private config").
+func (f *fakeGNS3) rewriteDynamipsConfigs(n map[string]any, oldName any) {
+	id := n["node_id"].(string)
+	props := n["properties"].(map[string]any)
+	for _, name := range []string{"startup-config", "private-config"} {
+		path := fmt.Sprintf("configs/i%v_%s.cfg", props["dynamips_id"], name)
+		content, ok := f.files[id][path]
+		if !ok {
+			continue
+		}
+		lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+		for i, l := range lines {
+			if name == "startup-config" && l == fmt.Sprintf("hostname %v", oldName) {
+				lines[i] = fmt.Sprintf("hostname %v", n["name"])
+			}
+		}
+		f.writeFile(id, path, strings.Join(lines, "\r\n"))
+	}
 }
 
 func (f *fakeGNS3) deleteNode(w http.ResponseWriter, _ *http.Request, n map[string]any) {

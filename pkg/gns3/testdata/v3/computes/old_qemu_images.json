@@ -1,0 +1,127 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/computes/local/qemu/images"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "filename": "empty1T.qcow2",
+        "path": "empty1T.qcow2",
+        "md5sum": "34997a22f618827aaa62bcfd5b8ce2bb",
+        "filesize": 212992
+      },
+      {
+        "filename": "OVMF_VARS_4M.fd",
+        "path": "OVMF_VARS_4M.fd",
+        "md5sum": "173134c7c1593bad9cd101dc10bef49b",
+        "filesize": 540672
+      },
+      {
+        "filename": "empty20G.qcow2",
+        "path": "empty20G.qcow2",
+        "md5sum": "df9e4a1169c597117fd8999f0bc3de91",
+        "filesize": 196928
+      },
+      {
+        "filename": "empty10G.qcow2",
+        "path": "empty10G.qcow2",
+        "md5sum": "1d4589798b8a63a6afa7150492ca3193",
+        "filesize": 196768
+      },
+      {
+        "filename": "OVMF_VARS.fd",
+        "path": "OVMF_VARS.fd",
+        "md5sum": "173134c7c1593bad9cd101dc10bef49b",
+        "filesize": 540672
+      },
+      {
+        "filename": "OVMF.fd",
+        "path": "OVMF.fd",
+        "md5sum": "8ff0ef1ec56345db5b6bda1a8630e3c6",
+        "filesize": 2097152
+      },
+      {
+        "filename": "empty150G.qcow2",
+        "path": "empty150G.qcow2",
+        "md5sum": "7db590ad39f84fdfc91516d162af26f6",
+        "filesize": 199008
+      },
+      {
+        "filename": "empty100G.qcow2",
+        "path": "empty100G.qcow2",
+        "md5sum": "1e6409a4523ada212dea2ebc50e50a65",
+        "filesize": 198656
+      },
+      {
+        "filename": "empty500G.qcow2",
+        "path": "empty500G.qcow2",
+        "md5sum": "658c825441b9b3080ba00f9eec002eaa",
+        "filesize": 204608
+      },
+      {
+        "filename": "empty200G.qcow2",
+        "path": "empty200G.qcow2",
+        "md5sum": "d1686d2f25695dee32eab9a6f4652c7c",
+        "filesize": 200192
+      },
+      {
+        "filename": "empty30G.qcow2",
+        "path": "empty30G.qcow2",
+        "md5sum": "3411a599e822f2ac6be560a26405821a",
+        "filesize": 197120
+      },
+      {
+        "filename": "empty250G.qcow2",
+        "path": "empty250G.qcow2",
+        "md5sum": "7d7272f02edd189aafd81f9c29a35255",
+        "filesize": 200608
+      },
+      {
+        "filename": "empty50G.qcow2",
+        "path": "empty50G.qcow2",
+        "md5sum": "9a17e67e685907fbc0c351689ab289b2",
+        "filesize": 197408
+      },
+      {
+        "filename": "tf-probe-dummy.img",
+        "path": "tf-probe-dummy.img",
+        "md5sum": "17a4ca8744b82afd273917122ee6e168",
+        "filesize": 64
+      },
+      {
+        "filename": "OVMF_CODE_4M.fd",
+        "path": "OVMF_CODE_4M.fd",
+        "md5sum": "c846a931700c9390373e830209123a4a",
+        "filesize": 3653632
+      },
+      {
+        "filename": "OVMF_CODE.fd",
+        "path": "OVMF_CODE.fd",
+        "md5sum": "0ec8223c605cdf141f4f11f8bafe569f",
+        "filesize": 3653632
+      },
+      {
+        "filename": "empty8G.qcow2",
+        "path": "empty8G.qcow2",
+        "md5sum": "f1d2c25b6990f99bd05b433ab603bdb4",
+        "filesize": 197120
+      },
+      {
+        "filename": "empty40G.qcow2",
+        "path": "empty40G.qcow2",
+        "md5sum": "4a9e538aa1946a27d91a8d53a8dbc546",
+        "filesize": 197248
+      },
+      {
+        "filename": "config.img",
+        "path": "config.img",
+        "md5sum": "0ab49056760ae1db6c25376446190b47",
+        "filesize": 1048576
+      }
+    ]
+  }
+}

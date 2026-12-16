@@ -1,0 +1,19 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/900601b6-ffc1-4ec8-b994-dba0a79ad98f/nodes",
+    "body": {
+      "name": "tf-qemu",
+      "node_type": "qemu",
+      "compute_id": "local"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "message": "QEMU binary 'qemu-system-None' cannot be found on the system"
+    }
+  }
+}

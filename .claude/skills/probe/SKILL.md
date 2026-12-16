@@ -1,7 +1,7 @@
 ---
 # repo-specific: terraform-provider-gns3
 name: probe
-description: Check how a live GNS3 2.2 server really behaves, on an isolated server started by Invoke-Build Gns3Start, and record the findings in docs/api-drift.md. Use before trusting the API docs for a new endpoint or behaviour.
+description: Check how a live GNS3 2.2 server (Invoke-Build Gns3Start) or a 3.x server in Docker (Invoke-Build Gns3V3Start) really behaves, and record the findings in docs/api-drift.md or docs/api-drift-v3.md. Use before trusting the API docs for a new endpoint or behaviour.
 ---
 
 ## When to use
@@ -29,9 +29,42 @@ Before building on an endpoint whose behaviour the 2.2.52 docs leave unclear, or
    Invoke-Build RecordFixture -Name snapshots/list -Method GET -Path "/v2/projects/$($p.project_id)/snapshots"
    Invoke-Build RecordFixture -Name snapshots/create -Method POST -Path "/v2/projects/$($p.project_id)/snapshots" -Body '{"name":"snap1"}' -Source https://gns3-server.readthedocs.io/en/stable/api/v2/controller/snapshot/projectsprojectidsnapshots.html
    ```
-   It makes the call itself, so a recorded POST creates what it says: delete that too. It writes `pkg/gns3/testdata/<Name>.json` with `_header` `recorded from GNS3 <version> on <date>`, the request and the live response (`body` for JSON, `text` otherwise). It refuses a server that Gns3Start didn't start, a `-Name` that isn't `<area>/<name>`, and a new fixture without `-Source` (the docs page). An existing fixture keeps its `_source` and `_notes`; check the notes still hold, add one for any change from the docs sample, and update the replay test's IDs. JSON request bodies only: record node-file calls (raw text) by hand.
+   It makes the call itself, so a recorded POST creates what it says: delete that too. It writes `pkg/gns3/testdata/<Name>.json` with `_header` `recorded from GNS3 <version> on <date>`, the request and the live response (`body` for JSON, `text` otherwise). It refuses a server that Gns3Start didn't start, a `-Name` that isn't `<area>/<name>`, and a new fixture without `-Source` (the docs page). An existing fixture keeps its `_source` and `_notes`; check the notes still hold and update the replay test's IDs.
+   Three more switches:
+   - `-BodyFile <path>` sends a file's bytes as `application/octet-stream` and records them as the request `text`: use it for node-file writes (raw, non-JSON). The file must be UTF-8. `-Body` (JSON) and `-BodyFile` are alternatives.
+   ```powershell
+   Invoke-Build RecordFixture -Name nodes/file_write_private -Method POST -Path "/v2/projects/$($p.project_id)/nodes/$($n.node_id)/files/configs/i1_private-config.cfg" -BodyFile .\private.cfg -Source <docs URL>
+   ```
+   - `-ExpectStatus <n>` records a call that is meant to fail (403 on a closed project, 409 on a duplicate) and writes nothing when the server answers a different status.
+   ```powershell
+   Invoke-Build RecordFixture -Name nodes/get_closed_403 -Method GET -Path "/v2/projects/$($p.project_id)/nodes/$($n.node_id)" -ExpectStatus 403 -Source <docs URL>
+   ```
+   - `-Notes <text>` writes `_notes` at record time: say what differs from the docs sample. It replaces `_notes` kept from an existing fixture.
 5. `Invoke-Build Gns3Stop`. It stops only the server Gns3Start recorded.
 6. Record the finding in `docs/api-drift.md` under the right section: endpoint and docs link, **Docs:**, **2.2.x:** (the version `GET /v2/version` reported, the date and how the server was started), and **Client now:**.
+
+## GNS3 3.x server (v3 probes)
+
+The 3.x server has no Windows build. It runs in the Docker container `tf-gns3-v3` (built from `test/gns3-v3/Dockerfile`), which `Gns3V3Start` makes and `Gns3V3Stop` removes; neither touches any other container or the Windows 2.2 server.
+
+1. `Invoke-Build Preflight -V3` (docker present and its daemon running), then `Invoke-Build Gns3V3Status`. Port 3181 on 127.0.0.1 unless `-Gns3Port` is given. A 2.2 server on 3080 is Jerry's: leave it.
+2. `Invoke-Build Gns3V3Start` (builds the image on first use, a few minutes; add `-Consoles` only when you need telnet to node consoles and no 2.2 server holds ports 5000-5100). Login `admin` / `admin`.
+3. Get a token and send it as a bearer. `GET /v3/version` is the only call that needs none:
+   ```powershell
+   $s = 'http://127.0.0.1:3181'
+   $tok = (Invoke-RestMethod "$s/v3/access/users/authenticate" -Method Post -ContentType application/json -Body '{"username":"admin","password":"admin"}').access_token
+   $h = @{ Authorization = "Bearer $tok" }
+   $p = Invoke-RestMethod "$s/v3/projects" -Headers $h -Method Post -ContentType application/json -Body (@{ name = 'tf-probe' } | ConvertTo-Json)
+   ```
+   The array trap applies as in step 2 above: `Invoke-RestMethod "$s/v3/projects" -Headers $h | ForEach-Object { $_ }`. Use `-SkipHttpErrorCheck` with `Invoke-WebRequest` to read a 4xx body.
+4. v3 differences that bite a probe script: single node `start` needs a JSON body (`{}`); an error body is `{"message"}` with no `status` (unknown routes answer `{"detail"}`); a non-UUID id is 422, not 404; `GET /v3/computes/local` is a 500. Details in `docs/api-drift-v3.md`. **Do not name a PowerShell variable `$t`/`$T` next to a token held in `$T`:** variable names are case-insensitive.
+5. Record fixtures with `-V3`; the call runs against the container and the fixture goes to `pkg/gns3/testdata/v3/`:
+   ```powershell
+   Invoke-Build RecordFixture -V3 -Name projects/get -Method GET -Path "/v3/projects/$($p.project_id)"
+   Invoke-Build RecordFixture -V3 -Name auth/no_token_401 -Method GET -Path /v3/projects -NoAuth -ExpectStatus 401
+   ```
+   `-NoAuth` sends no token, `-Token <t>` sends that one. `-Source` is optional on v3 (the default `_source` is the server's OpenAPI document, `GET /openapi.json`). The other switches (`-Body`, `-BodyFile`, `-ExpectStatus`, `-Notes`) work as for v2. A form-encoded body (`POST /v3/access/users/login`) cannot be recorded: probe it with curl and say so in the notes.
+6. Delete everything the probe made (a v3 project delete takes its nodes with it; delete user templates and images separately), then `Invoke-Build Gns3V3Stop`. Record findings in `docs/api-drift-v3.md`, not `docs/api-drift.md`.
 
 ## Stop and ask when
 

@@ -1,0 +1,14 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/computes/local/docker/images"
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "message": "Docker has returned an error: Cannot connect to unix socket /var/run/docker.sock ssl:default [No such file or directory]"
+    }
+  }
+}

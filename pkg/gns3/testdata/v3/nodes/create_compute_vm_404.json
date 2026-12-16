@@ -1,0 +1,19 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/nodes",
+    "body": {
+      "name": "PCX",
+      "node_type": "vpcs",
+      "compute_id": "vm"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot use a node on the GNS3 VM server with the GNS3 VM not configured"
+    }
+  }
+}

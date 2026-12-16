@@ -1,0 +1,17 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "PUT",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/links/2e472a52-933d-4c41-82da-139212175ba1",
+    "body": {
+      "filters": "x"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "message": "1 validation error:\n  {'type': 'dict_type', 'loc': ('body', 'filters'), 'msg': 'Input should be a valid dictionary', 'input': 'x'}\n\n  File \"/usr/local/lib/python3.12/site-packages/gns3server/api/routes/controller/links.py\", line 149, in update_link\n    PUT /v3/projects/{project_id}/links/{link_id}"
+    }
+  }
+}

@@ -124,9 +124,28 @@ func (r *typedNodeResource[M]) ModifyPlan(ctx context.Context, req resource.Modi
 	markPortsConsoleUnknown(ctx, resp, ports, console || !pc.ConsoleType.Equal(sc.ConsoleType))
 }
 
+// requireV2 stops a typed node resource on a GNS3 3.x server. The shared node
+// calls would reach the server (3.0.6 accepts the create), but the typed
+// resources model 2.2 behaviour (docs/api-v3-map.md, "Typed node ports"), so
+// they are refused with the same error as the other types that are not ported.
+// GetVersion makes the client detect the server's generation first.
+func (r *typedNodeResource[M]) requireV2(ctx context.Context, diags *diag.Diagnostics) {
+	if _, err := r.client.GetVersion(ctx); err != nil {
+		diags.AddError("Cannot reach the GNS3 server", err.Error())
+		return
+	}
+	if r.client.APIVersion() == "v3" {
+		diags.AddError("Not supported on GNS3 3.x", gns3.NotOnV3("gns3_"+r.kind.resourceName).Error())
+	}
+}
+
 func (r *typedNodeResource[M]) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan M
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	r.requireV2(ctx, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -158,6 +177,10 @@ func (r *typedNodeResource[M]) Read(ctx context.Context, req resource.ReadReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	r.requireV2(ctx, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	c := r.kind.common(&state)
 	n := r.core().read(ctx, c, resp)
 	if n == nil {
@@ -175,6 +198,10 @@ func (r *typedNodeResource[M]) Update(ctx context.Context, req resource.UpdateRe
 	var plan, state M
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	r.requireV2(ctx, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}

@@ -48,7 +48,7 @@ func drawingPath(projectID, drawingID string) string {
 // GetDrawing is GET /v2/projects/{project_id}/drawings/{drawing_id} (200).
 // 2.2.61 answers 403 "The project is not opened" on a closed project.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/drawing/projectsprojectiddrawingsdrawingid.html
-func (c *v2Client) GetDrawing(ctx context.Context, projectID, drawingID string) (*Drawing, error) {
+func (c *restCore) GetDrawing(ctx context.Context, projectID, drawingID string) (*Drawing, error) {
 	var out Drawing
 	if err := c.do(ctx, http.MethodGet, drawingPath(projectID, drawingID), nil, &out); err != nil {
 		return nil, err
@@ -58,7 +58,7 @@ func (c *v2Client) GetDrawing(ctx context.Context, projectID, drawingID string) 
 
 // CreateDrawing is POST /v2/projects/{project_id}/drawings (201).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/drawing/projectsprojectiddrawings.html
-func (c *v2Client) CreateDrawing(ctx context.Context, projectID string, req DrawingRequest) (*Drawing, error) {
+func (c *restCore) CreateDrawing(ctx context.Context, projectID string, req DrawingRequest) (*Drawing, error) {
 	var out Drawing
 	if err := c.do(ctx, http.MethodPost, drawingsPath(projectID), req, &out); err != nil {
 		return nil, err
@@ -69,7 +69,7 @@ func (c *v2Client) CreateDrawing(ctx context.Context, projectID string, req Draw
 // UpdateDrawing is PUT /v2/projects/{project_id}/drawings/{drawing_id} (201):
 // any subset of the fields, the rest is kept.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/drawing/projectsprojectiddrawingsdrawingid.html
-func (c *v2Client) UpdateDrawing(ctx context.Context, projectID, drawingID string, req DrawingRequest) (*Drawing, error) {
+func (c *restCore) UpdateDrawing(ctx context.Context, projectID, drawingID string, req DrawingRequest) (*Drawing, error) {
 	var out Drawing
 	if err := c.do(ctx, http.MethodPut, drawingPath(projectID, drawingID), req, &out); err != nil {
 		return nil, err
@@ -81,6 +81,6 @@ func (c *v2Client) UpdateDrawing(ctx context.Context, projectID, drawingID strin
 // (204). 2.2.61 answers 409 "Drawing ID ... cannot be deleted because it is
 // locked" for a locked drawing.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/drawing/projectsprojectiddrawingsdrawingid.html
-func (c *v2Client) DeleteDrawing(ctx context.Context, projectID, drawingID string) error {
+func (c *restCore) DeleteDrawing(ctx context.Context, projectID, drawingID string) error {
 	return c.do(ctx, http.MethodDelete, drawingPath(projectID, drawingID), nil, nil)
 }

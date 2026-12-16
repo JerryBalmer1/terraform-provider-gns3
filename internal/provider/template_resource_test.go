@@ -58,7 +58,7 @@ func templateVpcsTestCase(env testEnv) resource.TestCase {
 					resource.TestCheckResourceAttr("gns3_template.pc", "compute_id", "local"),
 					resource.TestCheckResourceAttr("gns3_template.pc", "builtin", "false"),
 					resource.TestCheckResourceAttr("gns3_template.pc", "category", "guest"),
-					resource.TestCheckResourceAttr("gns3_template.pc", "symbol", ":/symbols/vpcs_guest.svg"),
+					env.checkDefaultSymbol("gns3_template.pc", ":/symbols/vpcs_guest.svg"),
 					resource.TestCheckResourceAttr("gns3_template.pc", "default_name_format", "PC{0}"),
 					resource.TestCheckResourceAttr("gns3_template.pc", "properties", `{"console_type":"none"}`),
 					resource.TestCheckResourceAttrPair("gns3_node.pc1", "template_id", "gns3_template.pc", "template_id"),
@@ -105,7 +105,7 @@ func templateVpcsTestCase(env testEnv) resource.TestCase {
 			{
 				ResourceName:  "gns3_template.builtin",
 				ImportState:   true,
-				ImportStateId: builtinVPCSTemplateID,
+				ImportStateId: env.builtinVPCSTemplateID(),
 				Config:        env.providerBlock + templateVpcsConfig(renamed, `{ console_type = "telnet" }`) + "\nresource \"gns3_template\" \"builtin\" {\n  name          = \"VPCS\"\n  template_type = \"vpcs\"\n}\n",
 				ExpectError:   regexp.MustCompile(`Built-in GNS3 template`),
 			},
@@ -147,7 +147,7 @@ func templateQemuTestCase(env testEnv) resource.TestCase {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("gns3_template.vm", "template_type", "qemu"),
 					resource.TestCheckResourceAttr("gns3_template.vm", "default_name_format", "{name}-{0}"),
-					resource.TestCheckResourceAttr("gns3_template.vm", "symbol", ":/symbols/qemu_guest.svg"),
+					env.checkDefaultSymbol("gns3_template.vm", ":/symbols/qemu_guest.svg"),
 					resource.TestCheckResourceAttr("gns3_template.vm", "properties", `{"adapters":2,"platform":"x86_64","ram":512}`),
 					env.checkTemplateField("gns3_template.vm", "ram", "512"),
 					env.checkTemplateField("gns3_template.vm", "adapter_type", "e1000"),
@@ -283,4 +283,41 @@ func (e testEnv) checkNoValidateTemplates() resource.TestCheckFunc {
 		}
 		return nil
 	}
+}
+
+// checkDefaultSymbol checks the symbol the server picks for a template that
+// sets none. A 2.2 server answers the v2 default; a 3.x server answers a
+// different symbol set (":/symbols/affinity/...", docs/api-v3-map.md), so
+// there any non-empty symbol passes.
+func (e testEnv) checkDefaultSymbol(name, v2Default string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		if e.fake == nil {
+			if _, err := e.client.GetVersion(context.Background()); err != nil {
+				return err
+			}
+			if e.client.APIVersion() == "v3" {
+				return resource.TestCheckResourceAttrSet(name, "symbol")(s)
+			}
+		}
+		return resource.TestCheckResourceAttr(name, "symbol", v2Default)(s)
+	}
+}
+
+// builtinVPCSTemplateID is the id of the built-in VPCS template on the server
+// under test: the constant on a 2.2 server or the fake, the server's own on
+// 3.x, where built-in template ids differ.
+func (e testEnv) builtinVPCSTemplateID() string {
+	if e.fake != nil {
+		return builtinVPCSTemplateID
+	}
+	templates, err := e.client.ListTemplates(context.Background())
+	if err != nil {
+		return builtinVPCSTemplateID
+	}
+	for _, t := range templates {
+		if t.Builtin && t.TemplateType == "vpcs" {
+			return t.TemplateID
+		}
+	}
+	return builtinVPCSTemplateID
 }

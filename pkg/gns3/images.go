@@ -38,7 +38,7 @@ func imagesPath(computeID, emulator string) string {
 // carries non-ELF files from the other images folders, with absolute paths
 // (docs/api-drift.md).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/compute/sidemulatorimages.html
-func (c *v2Client) ListImages(ctx context.Context, computeID, emulator string) ([]Image, error) {
+func (c *restCore) ListImages(ctx context.Context, computeID, emulator string) ([]Image, error) {
 	var out []Image
 	if err := c.do(ctx, http.MethodGet, imagesPath(computeID, emulator), nil, &out); err != nil {
 		return nil, err
@@ -54,7 +54,7 @@ func (c *v2Client) ListImages(ctx context.Context, computeID, emulator string) (
 // The upload is not bound by Config.Timeout, only by ctx, because an image can
 // take longer than one API call should.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/compute/sidemulatoraction.html
-func (c *v2Client) UploadImage(ctx context.Context, computeID, emulator, filename string, content io.Reader) error {
+func (c *restCore) UploadImage(ctx context.Context, computeID, emulator, filename string, content io.Reader) error {
 	segs := strings.Split(filename, "/")
 	for i, s := range segs {
 		segs[i] = pathEscape(s)
@@ -84,7 +84,7 @@ func (c *v2Client) UploadImage(ctx context.Context, computeID, emulator, filenam
 // It returns the repo:tag names. A compute without Docker (any Windows
 // compute) answers 404 "GET /docker/images not found".
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/compute/sidemulatoraction.html
-func (c *v2Client) ListDockerImages(ctx context.Context, computeID string) ([]string, error) {
+func (c *restCore) ListDockerImages(ctx context.Context, computeID string) ([]string, error) {
 	var out []struct {
 		Image string `json:"image"`
 	}

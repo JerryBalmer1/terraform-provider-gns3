@@ -1,0 +1,22 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/access/users/me"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "username": "admin",
+      "is_active": true,
+      "email": null,
+      "full_name": "Super Administrator",
+      "created_at": "2026-12-16T02:42:58",
+      "updated_at": "2026-12-16T02:42:58",
+      "user_id": "408e15dc-8e29-42f3-9b31-5a9137ad738a",
+      "last_login": "2026-12-16T02:46:51",
+      "is_superadmin": true
+    }
+  }
+}

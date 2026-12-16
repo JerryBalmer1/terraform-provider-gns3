@@ -125,7 +125,9 @@ func (r *nodeResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				"It is read back on refresh, so changes made on the server show as drift; a change is applied in place and takes " +
 				"effect the next time the node starts. Removing the attribute stops managing the file and leaves its content. " +
 				"Setting it on any node type but `dynamips` is an error, at plan time when the node type " +
-				"(or the template's type) is known. The value is marked sensitive.",
+				"(or the template's type) is known. The value is marked sensitive because a private config holds keys " +
+				"(IOS `enable secret` hashes, crypto keys, passwords), so Terraform hides it in plan and apply output; it is still " +
+				"stored in state in plain text. `startup_config` is not sensitive and is shown in plans; put secrets in `private_config`.",
 		},
 	})
 	resp.Schema = schema.Schema{
@@ -154,7 +156,7 @@ func (r *nodeResource) ConfigValidators(_ context.Context) []resource.ConfigVali
 }
 
 // ValidateConfig checks startup_config and properties against node_type when
-// the configuration sets node_type. A template's type is checked in ModifyPlan.
+// the configuration sets node_type. A template's type is checked in Create.
 func (r *nodeResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var cfg nodeResourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &cfg)...)
@@ -182,7 +184,7 @@ func (r *nodeResource) ValidateConfig(ctx context.Context, req resource.Validate
 // ModifyPlan marks ports and console unknown when an in-place change can
 // alter them, so UseStateForUnknown does not promise stale values. It also
 // rejects startup_config on a node type that has none, using the state's
-// node_type on update and the template's type on create.
+// node_type on update. It makes no server call.
 func (r *nodeResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
@@ -193,17 +195,9 @@ func (r *nodeResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 		return
 	}
 	if req.State.Raw.IsNull() {
-		// A configured node_type was already checked in ValidateConfig.
-		if (!plan.StartupConfig.IsNull() || !plan.PrivateConfig.IsNull()) && !plan.TemplateID.IsNull() && r.client != nil {
-			if nodeType, ok := r.templateNodeType(ctx, plan, &resp.Diagnostics); ok {
-				if !plan.StartupConfig.IsNull() {
-					checkStartupConfigType(nodeType, &resp.Diagnostics)
-				}
-				if !plan.PrivateConfig.IsNull() {
-					checkPrivateConfigType(nodeType, &resp.Diagnostics)
-				}
-			}
-		}
+		// A configured node_type was already checked in ValidateConfig. A
+		// template's type is looked up in Create: planning a create makes no
+		// server call.
 		return
 	}
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -651,13 +645,19 @@ func (r *nodeResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		// The file is rewritten in place; the node reads it at its next start.
 		afterRead: []nodeStep{
 			{"Error writing GNS3 node startup_config", func(n *gns3.Node) error {
-				if plan.StartupConfig.Equal(state.StartupConfig) {
+				// GNS3 2.2.61 rewrites a dynamips router's startup and private
+				// config files (the startup file's hostname line, and the line
+				// ends of both) when the router is renamed, so after a rename the
+				// configured content is written again even if it did not change
+				// (docs/api-drift.md, "Dynamips rename rewrites the startup and
+				// private config").
+				if plan.StartupConfig.Equal(state.StartupConfig) && !dynamipsRenamed(n, plan.Name, state.Name) {
 					return nil
 				}
 				return writeStartupConfig(ctx, r.client, n, plan.StartupConfig)
 			}},
 			{"Error writing GNS3 node private_config", func(n *gns3.Node) error {
-				if plan.PrivateConfig.Equal(state.PrivateConfig) {
+				if plan.PrivateConfig.Equal(state.PrivateConfig) && !dynamipsRenamed(n, plan.Name, state.Name) {
 					return nil
 				}
 				return writePrivateConfig(ctx, r.client, n, plan.PrivateConfig)
@@ -683,3 +683,8 @@ func (r *nodeResource) ImportState(ctx context.Context, req resource.ImportState
 }
 
 func joinTicks(vals []string) string { return strings.Join(vals, "`, `") }
+
+// dynamipsRenamed reports whether n is a dynamips router that this update renamed.
+func dynamipsRenamed(n *gns3.Node, plan, state types.String) bool {
+	return n.NodeType == "dynamips" && !plan.Equal(state)
+}

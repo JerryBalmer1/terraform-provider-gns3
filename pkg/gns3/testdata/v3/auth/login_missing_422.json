@@ -1,0 +1,17 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/access/users/authenticate",
+    "body": {
+      "username": "admin"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "message": "1 validation error:\n  {'type': 'missing', 'loc': ('body', 'password'), 'msg': 'Field required', 'input': {'username': 'admin'}}\n\n  File \"/usr/local/lib/python3.12/site-packages/gns3server/api/routes/controller/users.py\", line 72, in authenticate\n    POST /v3/access/users/authenticate"
+    }
+  }
+}

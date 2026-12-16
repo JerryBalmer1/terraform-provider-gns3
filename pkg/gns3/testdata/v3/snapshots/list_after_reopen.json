@@ -1,0 +1,32 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "_notes": "snapshot_id values are regenerated every time the project is opened: the ids from the list before the close and open differ from these, for the same names.",
+  "request": {
+    "method": "GET",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/snapshots"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "name": "snap1",
+        "snapshot_id": "9d0ed0a1-ad0b-411c-b358-33175d70f07d",
+        "project_id": "ef370130-2641-4a30-bbd1-f95b48d293d3",
+        "created_at": 1797389437
+      },
+      {
+        "name": "snap2",
+        "snapshot_id": "af33ea1f-cacd-4dc3-8f2c-5087101722f5",
+        "project_id": "ef370130-2641-4a30-bbd1-f95b48d293d3",
+        "created_at": 1797389475
+      },
+      {
+        "name": "snap-x",
+        "snapshot_id": "4d2650d0-53bc-404a-8166-c0877dbf1d27",
+        "project_id": "ef370130-2641-4a30-bbd1-f95b48d293d3",
+        "created_at": 1797389527
+      }
+    ]
+  }
+}

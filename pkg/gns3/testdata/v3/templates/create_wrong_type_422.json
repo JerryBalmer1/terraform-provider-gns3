@@ -1,0 +1,20 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/templates",
+    "body": {
+      "name": "tf-probe-wt",
+      "template_type": "qemu",
+      "compute_id": null,
+      "ram": "lots"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "JSON schema error received while creating new template: 1 validation error for QemuTemplate\nram\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='lots', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.12/v/int_parsing"
+    }
+  }
+}

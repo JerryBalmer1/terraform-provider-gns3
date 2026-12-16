@@ -113,11 +113,6 @@ resource "gns3_project" "test" {
 				ExpectError: regexp.MustCompile(`startup_config not supported for node type iou`),
 			},
 			{
-				// The template's type is looked up at plan time.
-				Config:      node(`template_id = "b4503ea9-d6b6-3695-9fe4-1db3b39290b0"` + "\n" + `startup_config = "x"`),
-				ExpectError: regexp.MustCompile(`startup_config not supported for node type ethernet_hub`),
-			},
-			{
 				Config: node(`node_type = "vpcs"` + "\n" + `startup_config = "set pcname a"` + "\n" +
 					`properties = jsonencode({ startup_script = "set pcname b" })`),
 				ExpectError: regexp.MustCompile(`Conflicting startup configuration`),
@@ -126,6 +121,12 @@ resource "gns3_project" "test" {
 				Config: node(`node_type = "dynamips"` + "\n" +
 					`properties = jsonencode({ platform = "c7200", image = "c7200.image", startup_config_content = "hostname R1" })`),
 				ExpectError: regexp.MustCompile(`Unsupported node property`),
+			},
+			{
+				// Last: it creates the project before Create refuses, so the closing destroy needs
+				// a configuration that validates. The template type is looked up in Create.
+				Config:      node(`template_id = "b4503ea9-d6b6-3695-9fe4-1db3b39290b0"` + "\n" + `startup_config = "x"`),
+				ExpectError: regexp.MustCompile(`startup_config not supported for node type ethernet_hub`),
 			},
 		},
 	})

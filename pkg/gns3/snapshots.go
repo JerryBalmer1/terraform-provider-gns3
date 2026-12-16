@@ -32,7 +32,7 @@ func snapshotPath(projectID, snapshotID string) string {
 
 // ListSnapshots is GET /v2/projects/{project_id}/snapshots (200).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/snapshot/projectsprojectidsnapshots.html
-func (c *v2Client) ListSnapshots(ctx context.Context, projectID string) ([]Snapshot, error) {
+func (c *restCore) ListSnapshots(ctx context.Context, projectID string) ([]Snapshot, error) {
 	var out []Snapshot
 	if err := c.do(ctx, http.MethodGet, snapshotsPath(projectID), nil, &out); err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func (c *v2Client) ListSnapshots(ctx context.Context, projectID string) ([]Snaps
 // CreateSnapshot is POST /v2/projects/{project_id}/snapshots with {"name": ...}
 // (201, the snapshot).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/snapshot/projectsprojectidsnapshots.html
-func (c *v2Client) CreateSnapshot(ctx context.Context, projectID, name string) (*Snapshot, error) {
+func (c *restCore) CreateSnapshot(ctx context.Context, projectID, name string) (*Snapshot, error) {
 	var out Snapshot
 	req := struct {
 		Name string `json:"name"`
@@ -58,12 +58,12 @@ func (c *v2Client) CreateSnapshot(ctx context.Context, projectID, name string) (
 // (201, the project). The project body is not decoded; callers re-read what
 // they need.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/snapshot/projectsprojectidsnapshotssnapshotidrestore.html
-func (c *v2Client) RestoreSnapshot(ctx context.Context, projectID, snapshotID string) error {
+func (c *restCore) RestoreSnapshot(ctx context.Context, projectID, snapshotID string) error {
 	return c.do(ctx, http.MethodPost, snapshotPath(projectID, snapshotID)+"/restore", struct{}{}, nil)
 }
 
 // DeleteSnapshot is DELETE /v2/projects/{project_id}/snapshots/{snapshot_id} (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/snapshot/projectsprojectidsnapshotssnapshotid.html
-func (c *v2Client) DeleteSnapshot(ctx context.Context, projectID, snapshotID string) error {
+func (c *restCore) DeleteSnapshot(ctx context.Context, projectID, snapshotID string) error {
 	return c.do(ctx, http.MethodDelete, snapshotPath(projectID, snapshotID), nil, nil)
 }

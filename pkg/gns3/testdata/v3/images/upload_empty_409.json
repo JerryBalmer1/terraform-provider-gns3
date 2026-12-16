@@ -1,0 +1,15 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/images/upload/tf-probe-empty.img",
+    "body": {}
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "message": "Could not save image 'tf-probe-empty.img': The image content is empty or too small to be valid"
+    }
+  }
+}

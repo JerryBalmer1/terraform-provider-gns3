@@ -1,0 +1,22 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/900601b6-ffc1-4ec8-b994-dba0a79ad98f/nodes",
+    "body": {
+      "name": "tf-iou",
+      "node_type": "iou",
+      "compute_id": "local",
+      "properties": {
+        "path": "x.bin"
+      }
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "message": "The image 'x.bin' is missing"
+    }
+  }
+}

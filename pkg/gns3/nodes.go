@@ -105,7 +105,7 @@ func nodePath(projectID, nodeID string) string {
 
 // ListNodes is GET /v2/projects/{project_id}/nodes.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodes.html
-func (c *v2Client) ListNodes(ctx context.Context, projectID string) ([]Node, error) {
+func (c *restCore) ListNodes(ctx context.Context, projectID string) ([]Node, error) {
 	var out []Node
 	if err := c.do(ctx, http.MethodGet, nodesPath(projectID), nil, &out); err != nil {
 		return nil, err
@@ -115,7 +115,7 @@ func (c *v2Client) ListNodes(ctx context.Context, projectID string) ([]Node, err
 
 // GetNode is GET /v2/projects/{project_id}/nodes/{node_id}.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeid.html
-func (c *v2Client) GetNode(ctx context.Context, projectID, nodeID string) (*Node, error) {
+func (c *restCore) GetNode(ctx context.Context, projectID, nodeID string) (*Node, error) {
 	var out Node
 	if err := c.do(ctx, http.MethodGet, nodePath(projectID, nodeID), nil, &out); err != nil {
 		return nil, err
@@ -125,7 +125,7 @@ func (c *v2Client) GetNode(ctx context.Context, projectID, nodeID string) (*Node
 
 // CreateNode is POST /v2/projects/{project_id}/nodes (template-less node).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodes.html
-func (c *v2Client) CreateNode(ctx context.Context, projectID string, req NodeCreateRequest) (*Node, error) {
+func (c *restCore) CreateNode(ctx context.Context, projectID string, req NodeCreateRequest) (*Node, error) {
 	var out Node
 	if err := c.do(ctx, http.MethodPost, nodesPath(projectID), req, &out); err != nil {
 		return nil, err
@@ -135,7 +135,7 @@ func (c *v2Client) CreateNode(ctx context.Context, projectID string, req NodeCre
 
 // CreateNodeFromTemplate is POST /v2/projects/{project_id}/templates/{template_id}.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/template/projectsprojectidtemplatestemplateid.html
-func (c *v2Client) CreateNodeFromTemplate(ctx context.Context, projectID, templateID string, req NodeFromTemplateRequest) (*Node, error) {
+func (c *restCore) CreateNodeFromTemplate(ctx context.Context, projectID, templateID string, req NodeFromTemplateRequest) (*Node, error) {
 	var out Node
 	endpoint := "/v2/projects/" + pathEscape(projectID) + "/templates/" + pathEscape(templateID)
 	if err := c.do(ctx, http.MethodPost, endpoint, req, &out); err != nil {
@@ -146,7 +146,7 @@ func (c *v2Client) CreateNodeFromTemplate(ctx context.Context, projectID, templa
 
 // UpdateNode is PUT /v2/projects/{project_id}/nodes/{node_id}.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeid.html
-func (c *v2Client) UpdateNode(ctx context.Context, projectID, nodeID string, req NodeUpdateRequest) (*Node, error) {
+func (c *restCore) UpdateNode(ctx context.Context, projectID, nodeID string, req NodeUpdateRequest) (*Node, error) {
 	var out Node
 	if err := c.do(ctx, http.MethodPut, nodePath(projectID, nodeID), req, &out); err != nil {
 		return nil, err
@@ -156,13 +156,13 @@ func (c *v2Client) UpdateNode(ctx context.Context, projectID, nodeID string, req
 
 // DeleteNode is DELETE /v2/projects/{project_id}/nodes/{node_id} (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeid.html
-func (c *v2Client) DeleteNode(ctx context.Context, projectID, nodeID string) error {
+func (c *restCore) DeleteNode(ctx context.Context, projectID, nodeID string) error {
 	return c.do(ctx, http.MethodDelete, nodePath(projectID, nodeID), nil, nil)
 }
 
 // StartNode is POST /v2/projects/{project_id}/nodes/{node_id}/start.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeidstart.html
-func (c *v2Client) StartNode(ctx context.Context, projectID, nodeID string) (*Node, error) {
+func (c *restCore) StartNode(ctx context.Context, projectID, nodeID string) (*Node, error) {
 	var out Node
 	if err := c.do(ctx, http.MethodPost, nodePath(projectID, nodeID)+"/start", struct{}{}, &out); err != nil {
 		return nil, err
@@ -172,7 +172,7 @@ func (c *v2Client) StartNode(ctx context.Context, projectID, nodeID string) (*No
 
 // StopNode is POST /v2/projects/{project_id}/nodes/{node_id}/stop.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeidstop.html
-func (c *v2Client) StopNode(ctx context.Context, projectID, nodeID string) (*Node, error) {
+func (c *restCore) StopNode(ctx context.Context, projectID, nodeID string) (*Node, error) {
 	var out Node
 	if err := c.do(ctx, http.MethodPost, nodePath(projectID, nodeID)+"/stop", struct{}{}, &out); err != nil {
 		return nil, err
@@ -184,38 +184,38 @@ func (c *v2Client) StopNode(ctx context.Context, projectID, nodeID string) (*Nod
 // the node). The body is not decoded: like start, the answer may predate the
 // change, so callers re-read with GetNode.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeidreload.html
-func (c *v2Client) ReloadNode(ctx context.Context, projectID, nodeID string) error {
+func (c *restCore) ReloadNode(ctx context.Context, projectID, nodeID string) error {
 	return c.do(ctx, http.MethodPost, nodePath(projectID, nodeID)+"/reload", struct{}{}, nil)
 }
 
 // SuspendNode is POST /v2/projects/{project_id}/nodes/{node_id}/suspend (200,
 // the node). The body is not decoded; callers re-read with GetNode.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeidsuspend.html
-func (c *v2Client) SuspendNode(ctx context.Context, projectID, nodeID string) error {
+func (c *restCore) SuspendNode(ctx context.Context, projectID, nodeID string) error {
 	return c.do(ctx, http.MethodPost, nodePath(projectID, nodeID)+"/suspend", struct{}{}, nil)
 }
 
 // StartAllNodes is POST /v2/projects/{project_id}/nodes/start (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesstart.html
-func (c *v2Client) StartAllNodes(ctx context.Context, projectID string) error {
+func (c *restCore) StartAllNodes(ctx context.Context, projectID string) error {
 	return c.do(ctx, http.MethodPost, nodesPath(projectID)+"/start", struct{}{}, nil)
 }
 
 // StopAllNodes is POST /v2/projects/{project_id}/nodes/stop (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesstop.html
-func (c *v2Client) StopAllNodes(ctx context.Context, projectID string) error {
+func (c *restCore) StopAllNodes(ctx context.Context, projectID string) error {
 	return c.do(ctx, http.MethodPost, nodesPath(projectID)+"/stop", struct{}{}, nil)
 }
 
 // SuspendAllNodes is POST /v2/projects/{project_id}/nodes/suspend (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodessuspend.html
-func (c *v2Client) SuspendAllNodes(ctx context.Context, projectID string) error {
+func (c *restCore) SuspendAllNodes(ctx context.Context, projectID string) error {
 	return c.do(ctx, http.MethodPost, nodesPath(projectID)+"/suspend", struct{}{}, nil)
 }
 
 // ReloadAllNodes is POST /v2/projects/{project_id}/nodes/reload (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesreload.html
-func (c *v2Client) ReloadAllNodes(ctx context.Context, projectID string) error {
+func (c *restCore) ReloadAllNodes(ctx context.Context, projectID string) error {
 	return c.do(ctx, http.MethodPost, nodesPath(projectID)+"/reload", struct{}{}, nil)
 }
 
@@ -232,7 +232,7 @@ func nodeFilePath(projectID, nodeID, path string) string {
 // The docs list only 204; 2.2.61 answers 200 with the raw file content, and
 // 404 when the file does not exist (docs/api-drift.md).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeidfilespath.html
-func (c *v2Client) ReadNodeFile(ctx context.Context, projectID, nodeID, path string) ([]byte, error) {
+func (c *restCore) ReadNodeFile(ctx context.Context, projectID, nodeID, path string) ([]byte, error) {
 	body, _, err := c.send(ctx, http.MethodGet, nodeFilePath(projectID, nodeID, path), nil, "")
 	return body, err
 }
@@ -240,7 +240,7 @@ func (c *v2Client) ReadNodeFile(ctx context.Context, projectID, nodeID, path str
 // WriteNodeFile is POST /v2/projects/{project_id}/nodes/{node_id}/files/{path}
 // with the raw file content as the body.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/node/projectsprojectidnodesnodeidfilespath.html
-func (c *v2Client) WriteNodeFile(ctx context.Context, projectID, nodeID, path string, content []byte) error {
+func (c *restCore) WriteNodeFile(ctx context.Context, projectID, nodeID, path string, content []byte) error {
 	if content == nil {
 		content = []byte{}
 	}

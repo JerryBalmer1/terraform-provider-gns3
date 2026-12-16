@@ -1,0 +1,77 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/links"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "nodes": [
+          {
+            "node_id": "76d31bf7-4b7c-4459-aa13-08f169350f78",
+            "adapter_number": 0,
+            "port_number": 0,
+            "label": {
+              "text": "0/0",
+              "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;"
+            }
+          },
+          {
+            "node_id": "a78f2b71-72cd-434c-b60b-d16a1dc55eb1",
+            "adapter_number": 0,
+            "port_number": 0,
+            "label": {
+              "text": "0/0",
+              "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;"
+            }
+          }
+        ],
+        "suspend": false,
+        "link_style": {},
+        "filters": {},
+        "link_id": "2e472a52-933d-4c41-82da-139212175ba1",
+        "project_id": "ef370130-2641-4a30-bbd1-f95b48d293d3",
+        "link_type": "ethernet",
+        "capturing": false,
+        "capture_file_name": null,
+        "capture_file_path": null,
+        "capture_compute_id": null
+      },
+      {
+        "nodes": [
+          {
+            "node_id": "d3867b3e-d46e-4381-90a0-fed48d545b65",
+            "adapter_number": 0,
+            "port_number": 0,
+            "label": {
+              "text": "0/0",
+              "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;"
+            }
+          },
+          {
+            "node_id": "a78f2b71-72cd-434c-b60b-d16a1dc55eb1",
+            "adapter_number": 0,
+            "port_number": 1,
+            "label": {
+              "text": "0/1",
+              "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;"
+            }
+          }
+        ],
+        "suspend": false,
+        "link_style": {},
+        "filters": {},
+        "link_id": "75faad39-6eff-4891-bd24-00637d1d7f25",
+        "project_id": "ef370130-2641-4a30-bbd1-f95b48d293d3",
+        "link_type": "ethernet",
+        "capturing": false,
+        "capture_file_name": null,
+        "capture_file_path": null,
+        "capture_compute_id": null
+      }
+    ]
+  }
+}

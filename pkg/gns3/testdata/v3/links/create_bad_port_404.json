@@ -1,0 +1,28 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/links",
+    "body": {
+      "nodes": [
+        {
+          "port_number": 0,
+          "adapter_number": 5,
+          "node_id": "76d31bf7-4b7c-4459-aa13-08f169350f78"
+        },
+        {
+          "port_number": 9,
+          "adapter_number": 0,
+          "node_id": "a78f2b71-72cd-434c-b60b-d16a1dc55eb1"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Port 5/0 for PC1b not found"
+    }
+  }
+}

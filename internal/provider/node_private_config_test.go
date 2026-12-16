@@ -160,6 +160,66 @@ func nodePrivateConfigTestCase(t *testing.T, env testEnv) resource.TestCase {
 	}
 }
 
+// nodeStartupRenameTestCase: renaming a dynamips router that has
+// startup_config and private_config set. GNS3 2.2.61 rewrites the startup
+// file's hostname line and line ends on a rename; the provider writes the
+// configured file again in the same apply, so the plan afterwards is empty
+// (docs/api-drift.md, "Dynamips rename rewrites the startup and private config").
+func nodeStartupRenameTestCase(t *testing.T, env testEnv) resource.TestCase {
+	project := acctest.RandomWithPrefix("tf-acc-rename")
+	image := acctest.RandomWithPrefix("tf-acc-ios") + ".image"
+	source := writeTempImage(t, dynamipsPlaceholderELF())
+	const addr = "gns3_node.r"
+	startup := func(host string) string { return "hostname " + host + "\n!\ninterface FastEthernet0/0\n" }
+	private := "enable secret 5 $1$abcd$efgh\n"
+	cfg := func(name, host string) string {
+		lines := fmt.Sprintf("  startup_config = %q\n  private_config = %q\n", startup(host), private)
+		return env.providerBlock + dynamipsPrivateConfig(project, image, source, name, lines)
+	}
+	empty := []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}
+	update := plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate)
+	return resource.TestCase{
+		ProtoV6ProviderFactories: protoV6Factories,
+		CheckDestroy:             resource.ComposeTestCheckFunc(env.checkGone("gns3_node"), env.checkGone("gns3_project")),
+		Steps: []resource.TestStep{
+			{
+				Config:           cfg("R1", "R1"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: empty},
+				Check:            env.checkConfigFile(addr, startupConfigFile, startup("R1")),
+			},
+			{
+				// Rename only: startup_config is unchanged in the configuration.
+				Config: cfg("R1-renamed", "R1"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{update},
+					PostApplyPostRefresh: empty,
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(addr, "name", "R1-renamed"),
+					env.checkConfigFile(addr, startupConfigFile, startup("R1")),
+					env.checkConfigFile(addr, privateConfigFile, private),
+				),
+			},
+			{
+				// Rename and a new startup_config together.
+				Config: cfg("R1-again", "R1-again"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{update},
+					PostApplyPostRefresh: empty,
+				},
+				Check: env.checkConfigFile(addr, startupConfigFile, startup("R1-again")),
+			},
+		},
+	}
+}
+
+func TestNodeStartupConfigDynamipsRename(t *testing.T) {
+	resource.UnitTest(t, nodeStartupRenameTestCase(t, unitEnv(t)))
+}
+func TestAccNodeStartupConfigDynamipsRename(t *testing.T) {
+	resource.Test(t, nodeStartupRenameTestCase(t, accEnv(t)))
+}
+
 // firstProject finds the project a test created by name.
 func firstProject(t *testing.T, env testEnv, name string) string {
 	t.Helper()

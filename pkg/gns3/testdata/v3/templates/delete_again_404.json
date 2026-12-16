@@ -1,0 +1,14 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "DELETE",
+    "path": "/v3/templates/e012ef8f-2254-4a56-90e5-2d17049905ea"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Template 'e012ef8f-2254-4a56-90e5-2d17049905ea' not found"
+    }
+  }
+}

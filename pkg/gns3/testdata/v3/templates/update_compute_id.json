@@ -1,0 +1,17 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "PUT",
+    "path": "/v3/templates/0c5a8b68-1354-4a94-9ab9-0118244bbbc5",
+    "body": {
+      "compute_id": "vm"
+    }
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "message": "Database error detected, please check logs to find details"
+    }
+  }
+}

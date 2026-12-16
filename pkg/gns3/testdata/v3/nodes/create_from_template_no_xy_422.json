@@ -1,0 +1,15 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/templates/52136454-1f50-590a-94e4-816bd02d1062",
+    "body": {}
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "message": "2 validation errors:\n  {'type': 'missing', 'loc': ('body', 'x'), 'msg': 'Field required', 'input': {}}\n  {'type': 'missing', 'loc': ('body', 'y'), 'msg': 'Field required', 'input': {}}\n\n  File \"/usr/local/lib/python3.12/site-packages/gns3server/api/routes/controller/projects.py\", line 579, in create_node_from_template\n    POST /v3/projects/{project_id}/templates/{template_id}"
+    }
+  }
+}

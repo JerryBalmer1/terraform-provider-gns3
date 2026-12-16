@@ -1,0 +1,14 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/images/nonexistent.img"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Image 'nonexistent.img' not found"
+    }
+  }
+}

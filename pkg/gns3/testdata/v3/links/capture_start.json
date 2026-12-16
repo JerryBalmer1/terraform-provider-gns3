@@ -1,0 +1,62 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/links/2e472a52-933d-4c41-82da-139212175ba1/capture/start",
+    "body": {
+      "capture_file_name": "tf-probe.pcap",
+      "data_link_type": "DLT_EN10MB"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "nodes": [
+        {
+          "node_id": "76d31bf7-4b7c-4459-aa13-08f169350f78",
+          "adapter_number": 0,
+          "port_number": 0,
+          "label": {
+            "text": "0/0",
+            "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
+            "x": null,
+            "y": null,
+            "rotation": null
+          }
+        },
+        {
+          "node_id": "a78f2b71-72cd-434c-b60b-d16a1dc55eb1",
+          "adapter_number": 0,
+          "port_number": 0,
+          "label": {
+            "text": "0/0",
+            "style": "font-family: TypeWriter;font-size: 10.0;font-weight: bold;fill: #000000;fill-opacity: 1.0;",
+            "x": null,
+            "y": null,
+            "rotation": null
+          }
+        }
+      ],
+      "suspend": true,
+      "link_style": {
+        "color": null,
+        "width": null,
+        "type": null
+      },
+      "filters": {
+        "delay": [
+          10,
+          5
+        ]
+      },
+      "link_id": "2e472a52-933d-4c41-82da-139212175ba1",
+      "project_id": "ef370130-2641-4a30-bbd1-f95b48d293d3",
+      "link_type": "ethernet",
+      "capturing": true,
+      "capture_file_name": "tf-probe.pcap",
+      "capture_file_path": "/root/GNS3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/project-files/captures/tf-probe.pcap",
+      "capture_compute_id": "local"
+    }
+  }
+}

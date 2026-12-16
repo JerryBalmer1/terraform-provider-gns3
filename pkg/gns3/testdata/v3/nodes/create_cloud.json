@@ -1,0 +1,93 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/900601b6-ffc1-4ec8-b994-dba0a79ad98f/nodes",
+    "body": {
+      "name": "tf-cloud2",
+      "node_type": "cloud",
+      "compute_id": "local"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "compute_id": "local",
+      "name": "tf-cloud2",
+      "node_type": "cloud",
+      "node_id": "21b5c86d-942a-45b3-9047-1da016bfe528",
+      "console": null,
+      "console_type": null,
+      "console_auto_start": false,
+      "aux": null,
+      "aux_type": null,
+      "properties": {
+        "compute_id": "local",
+        "usage": "",
+        "remote_console_host": "",
+        "remote_console_port": 23,
+        "remote_console_type": "none",
+        "remote_console_http_path": "/",
+        "ports_mapping": [
+          {
+            "name": "eth0",
+            "port_number": 0,
+            "type": "ethernet",
+            "interface": "eth0"
+          }
+        ],
+        "interfaces": [
+          {
+            "name": "eth0",
+            "type": "ethernet",
+            "special": false
+          },
+          {
+            "name": "lo",
+            "type": "ethernet",
+            "special": true
+          }
+        ]
+      },
+      "label": {
+        "text": "tf-cloud2",
+        "style": null,
+        "x": null,
+        "y": -40,
+        "rotation": 0
+      },
+      "symbol": ":/symbols/computer.svg",
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "locked": false,
+      "port_name_format": "Ethernet{0}",
+      "port_segment_size": 0,
+      "first_port_name": null,
+      "custom_adapters": [],
+      "template_id": null,
+      "project_id": "900601b6-ffc1-4ec8-b994-dba0a79ad98f",
+      "node_directory": null,
+      "status": "started",
+      "command_line": null,
+      "width": 65,
+      "height": 59,
+      "ports": [
+        {
+          "name": "eth0",
+          "short_name": "eth0",
+          "adapter_number": 0,
+          "adapter_type": null,
+          "port_number": 0,
+          "link_type": "ethernet",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "mac_address": null
+        }
+      ],
+      "console_host": "0.0.0.0"
+    }
+  }
+}

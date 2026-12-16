@@ -60,7 +60,7 @@ type ProjectUpdateRequest struct {
 
 // ListProjects is GET /v2/projects.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/project/projects.html
-func (c *v2Client) ListProjects(ctx context.Context) ([]Project, error) {
+func (c *restCore) ListProjects(ctx context.Context) ([]Project, error) {
 	var out []Project
 	if err := c.do(ctx, http.MethodGet, "/v2/projects", nil, &out); err != nil {
 		return nil, err
@@ -70,7 +70,7 @@ func (c *v2Client) ListProjects(ctx context.Context) ([]Project, error) {
 
 // GetProject is GET /v2/projects/{project_id}.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/project/projectsprojectid.html
-func (c *v2Client) GetProject(ctx context.Context, projectID string) (*Project, error) {
+func (c *restCore) GetProject(ctx context.Context, projectID string) (*Project, error) {
 	var out Project
 	if err := c.do(ctx, http.MethodGet, "/v2/projects/"+pathEscape(projectID), nil, &out); err != nil {
 		return nil, err
@@ -80,7 +80,7 @@ func (c *v2Client) GetProject(ctx context.Context, projectID string) (*Project, 
 
 // CreateProject is POST /v2/projects. The server returns the project opened.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/project/projects.html
-func (c *v2Client) CreateProject(ctx context.Context, req ProjectCreateRequest) (*Project, error) {
+func (c *restCore) CreateProject(ctx context.Context, req ProjectCreateRequest) (*Project, error) {
 	var out Project
 	if err := c.do(ctx, http.MethodPost, "/v2/projects", req, &out); err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (c *v2Client) CreateProject(ctx context.Context, req ProjectCreateRequest) 
 
 // UpdateProject is PUT /v2/projects/{project_id}.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/project/projectsprojectid.html
-func (c *v2Client) UpdateProject(ctx context.Context, projectID string, req ProjectUpdateRequest) (*Project, error) {
+func (c *restCore) UpdateProject(ctx context.Context, projectID string, req ProjectUpdateRequest) (*Project, error) {
 	var out Project
 	if err := c.do(ctx, http.MethodPut, "/v2/projects/"+pathEscape(projectID), req, &out); err != nil {
 		return nil, err
@@ -100,7 +100,7 @@ func (c *v2Client) UpdateProject(ctx context.Context, projectID string, req Proj
 
 // OpenProject is POST /v2/projects/{project_id}/open (201 with the project).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/project/projectsprojectidopen.html
-func (c *v2Client) OpenProject(ctx context.Context, projectID string) (*Project, error) {
+func (c *restCore) OpenProject(ctx context.Context, projectID string) (*Project, error) {
 	var out Project
 	if err := c.do(ctx, http.MethodPost, "/v2/projects/"+pathEscape(projectID)+"/open", struct{}{}, &out); err != nil {
 		return nil, err
@@ -110,12 +110,12 @@ func (c *v2Client) OpenProject(ctx context.Context, projectID string) (*Project,
 
 // CloseProject is POST /v2/projects/{project_id}/close (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/project/projectsprojectidclose.html
-func (c *v2Client) CloseProject(ctx context.Context, projectID string) error {
+func (c *restCore) CloseProject(ctx context.Context, projectID string) error {
 	return c.do(ctx, http.MethodPost, "/v2/projects/"+pathEscape(projectID)+"/close", struct{}{}, nil)
 }
 
 // DeleteProject is DELETE /v2/projects/{project_id} (204).
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/project/projectsprojectid.html
-func (c *v2Client) DeleteProject(ctx context.Context, projectID string) error {
+func (c *restCore) DeleteProject(ctx context.Context, projectID string) error {
 	return c.do(ctx, http.MethodDelete, "/v2/projects/"+pathEscape(projectID), nil, nil)
 }

@@ -18,7 +18,7 @@ type Version struct {
 
 // GetVersion is GET /v2/version.
 // https://gns3-server.readthedocs.io/en/stable/api/v2/controller/server/version.html
-func (c *v2Client) GetVersion(ctx context.Context) (*Version, error) {
+func (c *restCore) GetVersion(ctx context.Context) (*Version, error) {
 	var out Version
 	if err := c.do(ctx, http.MethodGet, "/v2/version", nil, &out); err != nil {
 		return nil, err

@@ -78,7 +78,7 @@ Param(
     [string]
     $Method,
 
-    # RecordFixture: the request path, starting with /v2/.
+    # RecordFixture: the request path, starting with /v2/ (/v3/ with -V3).
     [string]
     $Path,
 
@@ -101,7 +101,31 @@ Param(
     # on a closed project). The task refuses to write the fixture when the server answers
     # anything else. 0 (the default) means unchecked: whatever status comes back is recorded.
     [int]
-    $ExpectStatus
+    $ExpectStatus,
+
+    # RecordFixture: text written to the fixture's _notes at record time (what differs from the docs
+    # sample). Replaces _notes kept from an existing fixture.
+    [string]
+    $Notes,
+
+    # Gns3V3Start: also publish the console ports 5000-5100 on 127.0.0.1. Off by default because they
+    # clash with a running 2.2 server (its consoles start at 5000 too).
+    [switch]
+    $Consoles,
+
+    # RecordFixture, Preflight: use the 3.x server (container tf-gns3-v3, port 3181 unless -Gns3Port is
+    # given). RecordFixture then needs a /v3/ -Path, logs in as admin / admin and sends the bearer token,
+    # and writes pkg/gns3/testdata/v3/<Name>.json. Preflight also checks docker.
+    [switch]
+    $V3,
+
+    # RecordFixture -V3: send no Authorization header (records the 401 of a call without a token).
+    [switch]
+    $NoAuth,
+
+    # RecordFixture -V3: send this bearer token instead of logging in (records the 401 of a bad token).
+    [string]
+    $Token
 )
 
 # InvokeBuild must already be installed (Install-Module InvokeBuild -Scope CurrentUser); this
@@ -272,6 +296,34 @@ function Invoke-Gns3Version {
     catch {
         $null
     }
+}
+
+# 3.x server helpers (the container tasks near Gns3V3Start). The name and image are script variables
+# set where the tasks are; these functions run after the whole file has loaded.
+function Assert-Docker {
+    # Fails early with a clear message when docker is missing or its daemon is not running.
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        throw 'docker is not on PATH. The GNS3 3.x server runs in a Linux container (it has no Windows build): install Docker Desktop and rerun.'
+    }
+    $null = docker info --format '{{.ServerVersion}}' 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw 'The docker daemon is not running (docker info failed). Start Docker Desktop, wait until it says running, and rerun.'
+    }
+}
+
+function Get-Gns3V3Port {
+    if ($Gns3Port -ne 3080) { $Gns3Port } else { 3181 }
+}
+
+function Get-Gns3V3Login {
+    # POST /v3/access/users/authenticate; returns the access_token, or $null when the login is refused.
+    param([int] $Port = (Get-Gns3V3Port), [string] $User = 'admin', [string] $Password = 'admin')
+    try {
+        $r = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/v3/access/users/authenticate" -Method Post -ContentType application/json `
+            -Body (@{ username = $User; password = $Password } | ConvertTo-Json) -TimeoutSec 10 -ErrorAction Stop
+        $r.access_token
+    }
+    catch { $null }
 }
 
 function Get-Gns3StartedProcess {
@@ -899,6 +951,8 @@ task Gns3Install {
         ''
         "Bundled components: $($Gns3Bundled -join ', '). The provider and its tests need only the GNS3 server, VPCS and uBridge."
     ) | Set-Content -LiteralPath $doc -Encoding utf8NoBOM -ErrorAction Stop
+    # The 3.x server section lives in its own file so a rewrite keeps it.
+    Get-Content -LiteralPath (Join-Path $PSScriptRoot 'test' 'gns3-v3' 'install-section.txt') | Add-Content -LiteralPath $doc -Encoding utf8NoBOM -ErrorAction Stop
     Write-Host "Recorded the install in $doc"
 }
 
@@ -972,19 +1026,28 @@ task Gns3Images {
 # request "text" (node-file writes).
 # -ExpectStatus <n> records a call that is meant to fail and refuses to write the file when the
 # server answers a different status.
+# -Notes <text> writes _notes at record time (replacing any kept from an existing fixture).
 #   Invoke-Build RecordFixture -Name snapshots/list -Method GET -Path /v2/projects/<id>/snapshots
 #   Invoke-Build RecordFixture -Name nodes/file_write_private -Method POST -Path /v2/projects/<id>/nodes/<id>/files/configs/i1_private-config.cfg -BodyFile .\private.cfg -Source <docs URL>
 #   Invoke-Build RecordFixture -Name nodes/get_closed_403 -Method GET -Path /v2/projects/<id>/nodes/<id> -ExpectStatus 403 -Source <docs URL>
 task RecordFixture {
     if ($Name -cnotmatch '^[a-z0-9_]+/[a-z0-9_]+$') { throw "-Name must be <area>/<name> (lower case, digits, _), got '$Name'." }
     if ($Method -notin 'GET', 'POST', 'PUT', 'DELETE') { throw "-Method must be GET, POST, PUT or DELETE, got '$Method'." }
-    if ($Path -notlike '/v2/*') { throw "-Path must start with /v2/, got '$Path'." }
-    if (-not (Get-Gns3StartedProcess)) {
+    $apiPrefix = if ($V3) { '/v3/' } else { '/v2/' }
+    if (-not $Path.StartsWith($apiPrefix)) { throw "-Path must start with $apiPrefix$(if ($V3) { ' (-V3)' } else { '; pass -V3 to record from the 3.x server' }), got '$Path'." }
+    if ($V3) {
+        # Only the container Gns3V3Start made, never another server.
+        Assert-Docker
+        if (-not (docker ps -q --filter "name=^${Gns3V3Container}$" --filter status=running)) {
+            throw "RecordFixture -V3 records only from the container $Gns3V3Container (not running). Run: Invoke-Build Gns3V3Start"
+        }
+    }
+    elseif (-not (Get-Gns3StartedProcess)) {
         throw "RecordFixture records only from a server Gns3Start started (none recorded in $Gns3PidFile). Run: Invoke-Build Gns3Start"
     }
-    $file = Join-Path $BuildRoot "pkg/gns3/testdata/$Name.json"
+    $file = Join-Path $BuildRoot "pkg/gns3/testdata/$(if ($V3) { 'v3/' })$Name.json"
     $old = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable } else { $null }
-    $src = if ($Source) { $Source } elseif ($old) { $old._source } else { $null }
+    $src = if ($Source) { $Source } elseif ($old) { $old._source } elseif ($V3) { "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)" } else { $null }
     if (-not $src) { throw "$Name is a new fixture: give -Source <GNS3 API docs page URL>." }
     if ($Body -and $BodyFile) { throw '-Body and -BodyFile are alternatives: give one.' }
     $requestBody = $null
@@ -1001,10 +1064,15 @@ task RecordFixture {
         catch { throw "-BodyFile '$BodyFile' is not valid UTF-8; a fixture records the request body as text." }
     }
 
-    $server = "http://${Gns3Host}:$Gns3Port"
-    $version = (Invoke-Gns3Version).version
-    if (-not $version) { throw "No GNS3 server answers GET $server/v2/version. Gns3Start's server may be on another -Gns3Port." }
+    $server = if ($V3) { "http://127.0.0.1:$(Get-Gns3V3Port)" } else { "http://${Gns3Host}:$Gns3Port" }
+    $version = if ($V3) { (Invoke-RestMethod -Uri "$server/v3/version" -TimeoutSec 5 -ErrorAction SilentlyContinue).version } else { (Invoke-Gns3Version).version }
+    if (-not $version) { throw "No GNS3 server answers GET $server/$(if ($V3) { 'v3' } else { 'v2' })/version. Gns3Start's server may be on another -Gns3Port." }
     $call = @{ Uri = "$server$Path"; Method = $Method; SkipHttpErrorCheck = $true }
+    if ($V3 -and -not $NoAuth) {
+        $bearer = if ($Token) { $Token } else { Get-Gns3V3Login }
+        if (-not $bearer) { throw "RecordFixture -V3: admin / admin did not log in on $server; pass -Token <token> or -NoAuth." }
+        $call.Headers = @{ Authorization = "Bearer $bearer" }
+    }
     if ($Body) { $call.ContentType = 'application/json'; $call.Body = $Body }
     elseif ($BodyFile) { $call.ContentType = 'application/octet-stream'; $call.Body = $bodyBytes }
     $answer = Invoke-WebRequest @call
@@ -1016,9 +1084,12 @@ task RecordFixture {
     $type = [string]$answer.Headers['Content-Type']
     if ($content -and $type -like '*json*') { $response.body = $content | ConvertFrom-Json -AsHashtable -NoEnumerate }
     elseif ($content) { $response.text = $content }
+    # A login answer carries a live JWT; a fixture must not keep one.
+    if ($response.body -is [System.Collections.IDictionary] -and $response.body.Contains('access_token')) { $response.body.access_token = '<redacted>' }
 
     $fixture = [ordered]@{ _header = "recorded from GNS3 $version on $(Get-Date -Format yyyy-MM-dd)"; _source = $src }
-    if ($old -and $old._notes) { $fixture._notes = $old._notes }
+    if ($Notes) { $fixture._notes = $Notes }
+    elseif ($old -and $old._notes) { $fixture._notes = $old._notes }
     $request = [ordered]@{ method = $Method; path = $Path }
     if ($null -ne $requestBody) { $request.body = $requestBody }
     if ($null -ne $requestText) { $request.text = $requestText }
@@ -1027,7 +1098,7 @@ task RecordFixture {
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file)
     ($fixture | ConvertTo-Json -Depth 50) + "`n" | Set-Content -LiteralPath $file -Encoding utf8NoBOM -NoNewline
     Write-Host "Wrote ${file}: $Method $Path -> $($response.status) (GNS3 $version)." -ForegroundColor Green
-    if ($fixture.Contains('_notes')) { Write-Host "Kept _notes from the old fixture; check it still matches: $($fixture._notes)" -ForegroundColor Yellow }
+    if ($fixture.Contains('_notes') -and -not $Notes) { Write-Host "Kept _notes from the old fixture; check it still matches: $($fixture._notes)" -ForegroundColor Yellow }
     Write-Host 'Update the replay test if the IDs or values in the fixture changed.'
 }
 
@@ -1046,7 +1117,8 @@ task Test {
 }
 
 # Prints the toolchain this checkout builds and tests with, and fails when terraform is older than
-# 1.14 (actions and list resources need it).
+# 1.14 (actions and list resources need it). With -V3 it also fails, with a clear message, when docker
+# is missing or its daemon is not running (the 3.x server runs in a container).
 task Preflight {
     $go = go version
     if ($LASTEXITCODE -ne 0) { throw "go version failed with exit code $LASTEXITCODE" }
@@ -1062,6 +1134,10 @@ task Preflight {
     $core = [version](($tfVersion -split '[-+]', 2)[0])
     if ($core -lt [version]'1.14.0') {
         throw "terraform $tfVersion at $exe is older than 1.14.0, which actions and list resources need. Set TERRAFORM_EXE to a newer binary."
+    }
+    if ($V3) {
+        Assert-Docker
+        Write-Host "docker:    $(docker version --format 'server {{.Server.Version}}, client {{.Client.Version}}')"
     }
     Write-Host 'Preflight passed.' -ForegroundColor Green
 }
@@ -1180,6 +1256,119 @@ task TestAcc {
         throw "Acceptance tests failed (exit code $code). Log: $log"
     }
     Write-Host "Acceptance tests passed. Log: $log" -ForegroundColor Green
+}
+
+# GNS3 3.x server for the v3 client tests: container tf-gns3-v3 built from test/gns3-v3/Dockerfile
+# (gns3-server from PyPI plus VPCS, Dynamips, uBridge), published on 127.0.0.1:3181. The 3.x server
+# does not run on Windows, so this needs a Linux Docker engine. It never touches another container:
+# only the one named tf-gns3-v3 is stopped or removed. Default login admin / admin.
+$Gns3V3Container = 'tf-gns3-v3'
+$Gns3V3Image = 'tf-gns3-v3:3.0.6'
+task Gns3V3Start {
+    Assert-Docker
+    $port = Get-Gns3V3Port
+    if (-not (docker image ls -q $Gns3V3Image)) {
+        Exec { docker build -t $Gns3V3Image (Join-Path $PSScriptRoot 'test' 'gns3-v3') }
+    }
+    if (docker ps -aq --filter "name=^${Gns3V3Container}$") {
+        Exec { docker rm -f $Gns3V3Container } | Out-Null
+    }
+    $publish = @('-p', "127.0.0.1:${port}:3080")
+    # -Consoles: the console ports of started nodes (telnet) on the host. Off by default: a running 2.2
+    # server already listens from 5000 up, and a published port that is taken makes docker run fail.
+    if ($Consoles) { $publish += @('-p', '127.0.0.1:5000-5100:5000-5100') }
+    Exec { docker run -d --name $Gns3V3Container @publish $Gns3V3Image } | Out-Null
+    $deadline = (Get-Date).AddSeconds(120)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $v = Invoke-RestMethod -Uri "http://127.0.0.1:$port/v3/version" -TimeoutSec 3 -ErrorAction Stop
+            Write-Host "GNS3 $($v.version) answers on http://127.0.0.1:$port (container $Gns3V3Container, login admin/admin$(if ($Consoles) { ', consoles 5000-5100 published' }))" -ForegroundColor Green
+            return
+        }
+        catch { Start-Sleep -Seconds 2 }
+    }
+    docker logs --tail 20 $Gns3V3Container
+    throw "The 3.x server did not answer GET /v3/version on port $port within 120 s."
+}
+
+# Container state, port, what GET /v3/version answers and whether admin / admin logs in. Changes nothing.
+task Gns3V3Status {
+    Assert-Docker
+    $port = Get-Gns3V3Port
+    $state = docker ps -a --filter "name=^${Gns3V3Container}$" --format '{{.Status}} | {{.Ports}}'
+    $image = if (docker image ls -q $Gns3V3Image) { "$Gns3V3Image (built)" } else { "$Gns3V3Image (not built)" }
+    $version = try { (Invoke-RestMethod -Uri "http://127.0.0.1:$port/v3/version" -TimeoutSec 3 -ErrorAction Stop) } catch { $null }
+    $login = if ($version) { [bool](Get-Gns3V3Login -Port $port) } else { $null }
+    [pscustomobject]@{
+        Container    = if ($state) { "${Gns3V3Container}: $state" } else { "${Gns3V3Container}: none" }
+        Image        = $image
+        Port         = $port
+        VersionCall  = if ($version) { "GET /v3/version -> $($version.version)" } else { "GET http://127.0.0.1:$port/v3/version does not answer" }
+        AdminLogin   = if ($null -eq $login) { 'not tried (no answer)' } elseif ($login) { 'admin / admin logs in' } else { 'admin / admin REFUSED' }
+    } | Format-List | Out-String | Write-Host
+}
+
+task Gns3V3Stop {
+    Assert-Docker
+    if (docker ps -aq --filter "name=^${Gns3V3Container}$") {
+        Exec { docker rm -f $Gns3V3Container } | Out-Null
+        Write-Host "Removed container $Gns3V3Container."
+    }
+    else { Write-Host "No container named $Gns3V3Container. Nothing stopped." }
+}
+
+# The ported types' acceptance tests against the 3.x server (container tf-gns3-v3 on 3181, login
+# admin / admin; Gns3V3Start first). -Run overrides the pattern. Types not ported to v3 are not in it.
+task TestAccV3 {
+    $port = if ($Gns3Port -ne 3080) { $Gns3Port } else { 3181 }
+    if (-not (Invoke-RestMethod -Uri "http://127.0.0.1:$port/v3/version" -TimeoutSec 3 -ErrorAction SilentlyContinue)) {
+        throw "No GNS3 3.x server answers on http://127.0.0.1:$port/v3/version. Run: Invoke-Build Gns3V3Start"
+    }
+    # What is ported: projects, templates, nodes (templates and node_type), links and capture, the node
+    # actions, the closed-project opener and the version data source. The examples run for the three
+    # resources that are ported. Typed nodes, drawings, images, snapshots and computes are not ported.
+    $patterns = if ($Run) { @($Run) } else {
+        @('^TestAcc(ProjectResource|ProjectDataSource|ProjectList|TemplateResource|TemplateDataSource|TemplateList|NodeResource|NodeList|NodeStartupConfig$|LinkResource|LinkCapture|CaptureAction|CaptureNeedsRunningDevice|StartNodesAction|StopNodesAction|SuspendNodesAction|ReloadStopNodesAction|ClosedProject(AutoStart|DestroyAutoStart|FlagOff|ManyNodes|Opener|Refresh)|VersionDataSource|V3NotPorted)',
+            '^TestAccExamples$/^gns3_(link|node|project)$')
+    }
+    $log = Join-Path $PSScriptRoot "acc-v3-run-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
+    $env:TF_ACC = '1'; $env:GNS3_HOST = '127.0.0.1'; $env:GNS3_PORT = [string]$port
+    $env:GNS3_USERNAME = 'admin'; $env:GNS3_PASSWORD = 'admin'
+    try {
+        $code = Use-Terraform {
+            $worst = 0
+            foreach ($pattern in $patterns) {
+                go test ./internal/provider/ -run $pattern -count=1 -v -timeout 60m 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append | Write-Host
+                if ($LASTEXITCODE -ne 0) { $worst = $LASTEXITCODE }
+            }
+            $worst
+        }
+    }
+    finally { Remove-Item Env:TF_ACC, Env:GNS3_HOST, Env:GNS3_PORT, Env:GNS3_USERNAME, Env:GNS3_PASSWORD -ErrorAction SilentlyContinue }
+    if ($code -ne 0) { throw "Acceptance tests against 3.x failed (exit code $code). Log: $log" }
+    Write-Host "Acceptance tests against 3.x passed. Log: $log" -ForegroundColor Green
+}
+
+# Lane A acceptance test: plan with nothing listening, start a server mid-test, apply. The test
+# (TestAccPlanBeforeServerExists) runs Gns3Start and Gns3Stop itself, so this task needs an empty
+# port: -Gns3Port, default 3180 here (not 3080) so a server on the usual port is never involved.
+task TestAccLateStart {
+    $port = if ($Gns3Port -ne 3080) { $Gns3Port } else { 3180 }
+    if (Invoke-Gns3Version -Port $port) {
+        throw "Something already answers on port $port; TestAccLateStart needs it empty. Pass -Gns3Port <free port>."
+    }
+    $env:TF_ACC = '1'
+    $env:GNS3_LATE_START_PORT = [string]$port
+    try {
+        $code = Use-Terraform {
+            go test ./internal/provider/ -run TestAccPlanBeforeServerExists -count=1 -v -timeout 20m 2>&1 | ForEach-Object { "$_" } | Write-Host
+            $LASTEXITCODE
+        }
+    }
+    finally {
+        Remove-Item Env:TF_ACC, Env:GNS3_LATE_START_PORT -ErrorAction SilentlyContinue
+    }
+    if ($code -ne 0) { throw "TestAccPlanBeforeServerExists failed (exit code $code)." }
 }
 
 function Invoke-Gns3Range {

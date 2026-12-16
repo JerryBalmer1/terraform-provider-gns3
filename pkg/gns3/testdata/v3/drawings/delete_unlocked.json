@@ -1,0 +1,11 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "DELETE",
+    "path": "/v3/projects/e2204a0e-dca9-4543-b86d-cbbe282c32e3/drawings/78a9883d-a0b8-4d12-bee1-1e699abe467b"
+  },
+  "response": {
+    "status": 204
+  }
+}

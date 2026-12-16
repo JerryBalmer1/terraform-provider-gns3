@@ -1,0 +1,14 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/snapshots/notauuid/restore"
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "message": "1 validation error:\n  {'type': 'uuid_parsing', 'loc': ('path', 'snapshot_id'), 'msg': 'Input should be a valid UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `n` at 1', 'input': 'notauuid', 'ctx': {'error': 'invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `n` at 1'}}\n\n  File \"/usr/local/lib/python3.12/site-packages/gns3server/api/routes/controller/snapshots.py\", line 109, in restore_snapshot\n    POST /v3/projects/{project_id}/snapshots/{snapshot_id}/restore"
+    }
+  }
+}

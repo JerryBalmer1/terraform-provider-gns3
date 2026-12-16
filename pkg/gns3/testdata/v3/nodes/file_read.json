@@ -1,0 +1,12 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/projects/ef370130-2641-4a30-bbd1-f95b48d293d3/nodes/76d31bf7-4b7c-4459-aa13-08f169350f78/files/startup.vpc"
+  },
+  "response": {
+    "status": 200,
+    "text": "set pcname PC1b\nip 10.0.0.1/24 10.0.0.254\n"
+  }
+}
