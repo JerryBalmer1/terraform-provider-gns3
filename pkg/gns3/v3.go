@@ -29,6 +29,7 @@ func NewV3(cfg Config) Client {
 	core := newCore(cfg, "/v3")
 	a := &v3Auth{core: core, token: cfg.Token}
 	core.authorize = a.authorize
+	core.reauth = a.relogin
 	return &v3Client{core}
 }
 
@@ -60,6 +61,24 @@ func (a *v3Auth) authorize(ctx context.Context, req *http.Request) error {
 	}
 	req.Header.Set("Authorization", "Bearer "+a.token)
 	return nil
+}
+
+// relogin is called after a 401 on a request that can be sent again. With a
+// username it logs in afresh (the token expired, or the server restarted with a
+// new key) and reports true; with only a token there is nothing to try. The
+// login error is dropped: the caller returns the original 401.
+func (a *v3Auth) relogin(ctx context.Context) bool {
+	if a.core.cfg.Username == "" {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	t, err := a.login(ctx)
+	if err != nil {
+		return false
+	}
+	a.token = t
+	return true
 }
 
 // login is POST /v3/access/users/login (form body username and password; 200
@@ -137,7 +156,7 @@ func (c *v3Client) StopCapture(ctx context.Context, projectID, linkID string) (*
 type notOnV3Error struct{ what string }
 
 func (e *notOnV3Error) Error() string {
-	return fmt.Sprintf("%s is not supported on GNS3 3.x by this provider release (it is ported for projects, templates, nodes, links and the node power actions only; see docs/api-v3-map.md)", e.what)
+	return fmt.Sprintf("%s is not supported on GNS3 3.x by this provider release (it is ported for projects, templates, nodes, links, drawings, snapshots and the node power and capture actions only; see docs/api-v3-map.md)", e.what)
 }
 
 // IsNotOnV3 reports whether err says a call is not ported to the v3 API.
@@ -155,16 +174,6 @@ func (c *v3Client) ListComputes(context.Context) ([]Compute, error) {
 func (c *v3Client) GetCompute(context.Context, string) (*Compute, error) {
 	return nil, notOnV3("reading a compute")
 }
-func (c *v3Client) GetDrawing(context.Context, string, string) (*Drawing, error) {
-	return nil, notOnV3("drawings")
-}
-func (c *v3Client) CreateDrawing(context.Context, string, DrawingRequest) (*Drawing, error) {
-	return nil, notOnV3("drawings")
-}
-func (c *v3Client) UpdateDrawing(context.Context, string, string, DrawingRequest) (*Drawing, error) {
-	return nil, notOnV3("drawings")
-}
-func (c *v3Client) DeleteDrawing(context.Context, string, string) error { return notOnV3("drawings") }
 func (c *v3Client) ListImages(context.Context, string, string) ([]Image, error) {
 	return nil, notOnV3("images")
 }
@@ -173,18 +182,6 @@ func (c *v3Client) UploadImage(context.Context, string, string, string, io.Reade
 }
 func (c *v3Client) ListDockerImages(context.Context, string) ([]string, error) {
 	return nil, notOnV3("images")
-}
-func (c *v3Client) ListSnapshots(context.Context, string) ([]Snapshot, error) {
-	return nil, notOnV3("snapshots")
-}
-func (c *v3Client) CreateSnapshot(context.Context, string, string) (*Snapshot, error) {
-	return nil, notOnV3("snapshots")
-}
-func (c *v3Client) RestoreSnapshot(context.Context, string, string) error {
-	return notOnV3("snapshots")
-}
-func (c *v3Client) DeleteSnapshot(context.Context, string, string) error {
-	return notOnV3("snapshots")
 }
 
 // CreateNodeFromTemplate is POST /v3/projects/{project_id}/templates/{template_id}.

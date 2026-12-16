@@ -76,7 +76,7 @@ func (g *serverGate) check(ctx context.Context, method, endpoint string) error {
 	v, err := g.client.GetVersion(ctx)
 	if err != nil {
 		return fmt.Errorf("cannot reach the GNS3 server at %s while attempting %s %s (checked with GET /v2/version, then GET /v3/version; "+
-			"this provider release targets GNS3 2.2.x over v2, and 3.x over v3 for projects, templates, nodes, links and the node actions): %w", g.where, method, endpoint, err)
+			"this provider release targets GNS3 2.2.x over v2, and 3.x over v3 for projects, templates, nodes, links, drawings, snapshots and the node actions): %w", g.where, method, endpoint, err)
 	}
 	g.done = true
 	if !strings.HasPrefix(v.Version, "2.2.") && !strings.HasPrefix(v.Version, "3.") {

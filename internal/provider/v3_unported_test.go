@@ -55,11 +55,6 @@ resource "gns3_qemu" "t" {
   platform   = "x86_64"
   ram        = 256
 }`},
-		{"gns3_drawing", `
-resource "gns3_drawing" "t" {
-  project_id = gns3_project.lab.project_id
-  svg        = "<svg height=\"30\" width=\"200\"><text x=\"0\" y=\"20\">x</text></svg>"
-}`},
 		{"gns3_image", `
 resource "gns3_image" "t" {
   emulator    = "qemu"
@@ -74,22 +69,6 @@ data "gns3_image" "t" {
 		{"data.gns3_compute", `
 data "gns3_compute" "t" {
   compute_id = "local"
-}`},
-		{"action.gns3_snapshot", `
-action "gns3_snapshot" "t" {
-  config {
-    project_id = gns3_project.lab.project_id
-    name       = "baseline"
-  }
-}
-resource "terraform_data" "trigger" {
-  input = "x"
-  lifecycle {
-    action_trigger {
-      events  = [after_create]
-      actions = [action.gns3_snapshot.t]
-    }
-  }
 }`},
 	}
 	var steps []resource.TestStep

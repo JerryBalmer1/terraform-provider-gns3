@@ -92,6 +92,12 @@ Param(
     [string]
     $BodyFile,
 
+    # RecordFixture: a form-encoded request body, sent as application/x-www-form-urlencoded and recorded as
+    # the fixture's request "text" (for example 'username=admin&password=admin', GNS3 3.x
+    # POST /v3/access/users/login). Not with -Body or -BodyFile.
+    [string]
+    $FormBody,
+
     # RecordFixture: the GNS3 API docs page for the endpoint. Required for a new fixture; an
     # existing fixture keeps its _source (and _notes) unless this is given.
     [string]
@@ -1049,12 +1055,15 @@ task RecordFixture {
     $old = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable } else { $null }
     $src = if ($Source) { $Source } elseif ($old) { $old._source } elseif ($V3) { "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)" } else { $null }
     if (-not $src) { throw "$Name is a new fixture: give -Source <GNS3 API docs page URL>." }
-    if ($Body -and $BodyFile) { throw '-Body and -BodyFile are alternatives: give one.' }
+    if (@($Body, $BodyFile, $FormBody).Where({ $_ }).Count -gt 1) { throw '-Body, -BodyFile and -FormBody are alternatives: give one.' }
     $requestBody = $null
     $requestText = $null
     $bodyBytes = $null
     if ($Body) {
         try { $requestBody = $Body | ConvertFrom-Json -AsHashtable -NoEnumerate } catch { throw "-Body is not valid JSON: $_" }
+    }
+    elseif ($FormBody) {
+        $requestText = $FormBody
     }
     elseif ($BodyFile) {
         if (-not (Test-Path -LiteralPath $BodyFile -PathType Leaf)) { throw "-BodyFile '$BodyFile' is not a file." }
@@ -1074,6 +1083,7 @@ task RecordFixture {
         $call.Headers = @{ Authorization = "Bearer $bearer" }
     }
     if ($Body) { $call.ContentType = 'application/json'; $call.Body = $Body }
+    elseif ($FormBody) { $call.ContentType = 'application/x-www-form-urlencoded'; $call.Body = $FormBody }
     elseif ($BodyFile) { $call.ContentType = 'application/octet-stream'; $call.Body = $bodyBytes }
     $answer = Invoke-WebRequest @call
     $response = [ordered]@{ status = [int]$answer.StatusCode }
@@ -1324,11 +1334,11 @@ task TestAccV3 {
     if (-not (Invoke-RestMethod -Uri "http://127.0.0.1:$port/v3/version" -TimeoutSec 3 -ErrorAction SilentlyContinue)) {
         throw "No GNS3 3.x server answers on http://127.0.0.1:$port/v3/version. Run: Invoke-Build Gns3V3Start"
     }
-    # What is ported: projects, templates, nodes (templates and node_type), links and capture, the node
-    # actions, the closed-project opener and the version data source. The examples run for the three
-    # resources that are ported. Typed nodes, drawings, images, snapshots and computes are not ported.
+    # What is ported: projects, templates, nodes (templates and node_type), links and capture, drawings,
+    # snapshots, the node actions, the closed-project opener and the version data source. The examples run
+    # for the three resources that are ported. Typed nodes, images and computes are not ported.
     $patterns = if ($Run) { @($Run) } else {
-        @('^TestAcc(ProjectResource|ProjectDataSource|ProjectList|TemplateResource|TemplateDataSource|TemplateList|NodeResource|NodeList|NodeStartupConfig$|LinkResource|LinkCapture|CaptureAction|CaptureNeedsRunningDevice|StartNodesAction|StopNodesAction|SuspendNodesAction|ReloadStopNodesAction|ClosedProject(AutoStart|DestroyAutoStart|FlagOff|ManyNodes|Opener|Refresh)|VersionDataSource|V3NotPorted)',
+        @('^TestAcc(ProjectResource|ProjectDataSource|ProjectList|TemplateResource|TemplateDataSource|TemplateList|NodeResource|NodeList|NodeStartupConfig$|LinkResource|LinkCapture|CaptureAction|Drawing(Resource|Identity|Validation|ClosedProject)|Snapshot(Action|DeleteAction|RestoreDeleteConflict)|CaptureNeedsRunningDevice|StartNodesAction|StopNodesAction|SuspendNodesAction|ReloadStopNodesAction|ClosedProject(AutoStart|DestroyAutoStart|FlagOff|ManyNodes|Opener|Refresh)|VersionDataSource|V3NotPorted)',
             '^TestAccExamples$/^gns3_(link|node|project)$')
     }
     $log = Join-Path $PSScriptRoot "acc-v3-run-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"

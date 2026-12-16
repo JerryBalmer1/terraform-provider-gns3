@@ -131,6 +131,10 @@ type restCore struct {
 	prefix     string // "/v2" or "/v3"
 	// authorize adds credentials to a request; nil sends none.
 	authorize func(ctx context.Context, req *http.Request) error
+	// reauth is called once when a request with a replayable body answers 401;
+	// it reports whether fresh credentials were obtained and the request
+	// should be sent again. nil: a 401 is final.
+	reauth func(ctx context.Context) bool
 }
 
 // v2Client implements Client against GNS3 server 2.2.x.
@@ -212,14 +216,30 @@ func (c *restCore) do(ctx context.Context, method, endpoint string, body, out an
 	return nil
 }
 
+// authError is a failure to obtain credentials (a refused login), as opposed
+// to a request the server refused with 401; send does not log in again for it.
+type authError struct{ err error }
+
+func (e *authError) Error() string { return e.err.Error() }
+func (e *authError) Unwrap() error { return e.err }
+
 // send sends one request with a raw body (none when body is nil) and returns
 // the 2xx response body. Any non-2xx status becomes an *APIError.
 func (c *restCore) send(ctx context.Context, method, endpoint string, body []byte, contentType string) ([]byte, int, error) {
-	var reader io.Reader
-	if body != nil {
-		reader = bytes.NewReader(body)
+	do := func() ([]byte, int, error) {
+		var reader io.Reader
+		if body != nil {
+			reader = bytes.NewReader(body)
+		}
+		return c.sendStream(ctx, c.httpClient, method, endpoint, reader, -1, contentType, string(body))
 	}
-	return c.sendStream(ctx, c.httpClient, method, endpoint, reader, -1, contentType, string(body))
+	out, status, err := do()
+	var apiErr *APIError
+	var failedLogin *authError
+	if c.reauth != nil && !errors.As(err, &failedLogin) && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnauthorized && c.reauth(ctx) {
+		return do()
+	}
+	return out, status, err
 }
 
 // sendStream is send with a streamed body. size is the body length, or -1
@@ -250,7 +270,7 @@ func (c *restCore) sendStream(ctx context.Context, hc *http.Client, method, endp
 	}
 	if c.authorize != nil {
 		if err := c.authorize(ctx, req); err != nil {
-			return nil, 0, fmt.Errorf("GNS3 API %s %s: authenticating: %w", method, endpoint, err)
+			return nil, 0, &authError{fmt.Errorf("GNS3 API %s %s: authenticating: %w", method, endpoint, err)}
 		}
 	}
 
@@ -266,7 +286,7 @@ func (c *restCore) sendStream(ctx context.Context, hc *http.Client, method, endp
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return nil, resp.StatusCode, &APIError{
-			Method: method, Endpoint: endpoint, StatusCode: resp.StatusCode, Message: errorMessage(respBody),
+			Method: method, Endpoint: endpoint, StatusCode: resp.StatusCode, Message: c.errorMessage(respBody),
 			RequestBody: errBody, ResponseBody: string(respBody),
 		}
 	}
@@ -285,6 +305,22 @@ func errorMessage(body []byte) string {
 		return e.Message
 	}
 	return strings.TrimSpace(string(body))
+}
+
+// errorMessage is the package function plus, on /v3, FastAPI's own
+// {"detail": "Not Found"} shape that unknown routes and wrong methods answer
+// (docs/api-drift-v3.md, "Error body shape"). v3 error bodies have no "status".
+func (c *restCore) errorMessage(body []byte) string {
+	if c.prefix == "/v3" {
+		var e struct {
+			Message string `json:"message"`
+			Detail  string `json:"detail"`
+		}
+		if json.Unmarshal(body, &e) == nil && e.Message == "" && e.Detail != "" {
+			return e.Detail
+		}
+	}
+	return errorMessage(body)
 }
 
 func pathEscape(id string) string { return url.PathEscape(id) }

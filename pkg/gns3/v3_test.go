@@ -184,10 +184,8 @@ func TestV3NoCredentialsIs401(t *testing.T) {
 func TestV3UnportedAPIsSayWhat(t *testing.T) {
 	c := NewV3(Config{Host: "127.0.0.1", Port: 1})
 	for name, err := range map[string]error{
-		"snapshots": func() error { _, e := c.ListSnapshots(context.Background(), "p"); return e }(),
-		"drawings":  func() error { _, e := c.GetDrawing(context.Background(), "p", "d"); return e }(),
-		"images":    func() error { _, e := c.ListImages(context.Background(), "local", "qemu"); return e }(),
-		"computes":  func() error { _, e := c.ListComputes(context.Background()); return e }(),
+		"images":   func() error { _, e := c.ListImages(context.Background(), "local", "qemu"); return e }(),
+		"computes": func() error { _, e := c.ListComputes(context.Background()); return e }(),
 	} {
 		if !IsNotOnV3(err) || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s: err = %v, want a not-on-3.x error naming it", name, err)

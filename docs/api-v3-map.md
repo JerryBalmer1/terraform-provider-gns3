@@ -50,14 +50,14 @@ Both generations answer errors as `{"message": "..."}` (v3 validation errors are
 | Links | `DELETE /v2/projects/{id}/links/{link}` | `DELETE /v3/projects/{id}/links/{link}` | same | yes | 204. |
 | Links | `POST .../links/{link}/start_capture` | `POST .../links/{link}/capture/start` | changed | yes | Path. 201 with the link on both. |
 | Links | `POST .../links/{link}/stop_capture` | `POST .../links/{link}/capture/stop` | changed | yes | Path. v3 answers 204 with no body (v2 201 with the link); `v3Client.StopCapture` reads the link back. |
-| Snapshots | `GET /v2/projects/{id}/snapshots` | `GET /v3/projects/{id}/snapshots` | same | no | Same shape in the OpenAPI document; not exercised, so not ported. |
-| Snapshots | `POST /v2/projects/{id}/snapshots` | `POST /v3/projects/{id}/snapshots` | same | no | As above. |
-| Snapshots | `POST .../snapshots/{snap}/restore` | `POST .../snapshots/{snap}/restore` | same | no | 201 with the project on both. Not exercised. |
-| Snapshots | `DELETE .../snapshots/{snap}` | `DELETE .../snapshots/{snap}` | same | no | 204. Not exercised. |
-| Drawings | `GET /v2/projects/{id}/drawings/{d}` | `GET /v3/projects/{id}/drawings/{d}` | same | no | Not exercised. |
-| Drawings | `POST /v2/projects/{id}/drawings` | `POST /v3/projects/{id}/drawings` | same | no | 201. Not exercised. |
-| Drawings | `PUT /v2/projects/{id}/drawings/{d}` | `PUT /v3/projects/{id}/drawings/{d}` | changed | no | v2 answers 201, v3 200 (per its OpenAPI document). Not exercised. |
-| Drawings | `DELETE /v2/projects/{id}/drawings/{d}` | `DELETE /v3/projects/{id}/drawings/{d}` | same | no | 204. Not exercised. |
+| Snapshots | `GET /v2/projects/{id}/snapshots` | `GET /v3/projects/{id}/snapshots` | same | yes | No `description` or `filename`. `snapshot_id` is regenerated every time the project is loaded (see api-drift-v3.md); the provider looks a snapshot up by name each time. |
+| Snapshots | `POST /v2/projects/{id}/snapshots` | `POST /v3/projects/{id}/snapshots` | changed | yes | 201. 409 `Project must be stopped in order to export it` while a node is started. |
+| Snapshots | `POST .../snapshots/{snap}/restore` | `POST .../snapshots/{snap}/restore` | same | yes | 201 with the project on both. |
+| Snapshots | `DELETE .../snapshots/{snap}` | `DELETE .../snapshots/{snap}` | same | yes | 204. |
+| Drawings | `GET /v2/projects/{id}/drawings/{d}` | `GET /v3/projects/{id}/drawings/{d}` | same | yes | |
+| Drawings | `POST /v2/projects/{id}/drawings` | `POST /v3/projects/{id}/drawings` | same | yes | 201. |
+| Drawings | `PUT /v2/projects/{id}/drawings/{d}` | `PUT /v3/projects/{id}/drawings/{d}` | changed | yes | v2 answers 201, v3 200 (probed). |
+| Drawings | `DELETE /v2/projects/{id}/drawings/{d}` | `DELETE /v3/projects/{id}/drawings/{d}` | same | yes | 204; a locked drawing is 409. |
 | Images | `GET /v2/computes/{c}/{emulator}/images` | `GET /v3/images?image_type=...` | removed | no | The per-compute, per-emulator list is gone. Its replacement is the new `GET /v3/images` below, whose fields differ (`checksum`, `checksum_algorithm`, `image_size`, `image_type`, `created_at`, `updated_at` instead of `md5sum`, `filesize`). |
 | Images | `POST /v2/computes/{c}/{emulator}/images/{file}` | `POST /v3/images/upload/{image_path}` | removed | no | Replaced by the new upload endpoint below (`POST /v3/images/qemu/{image_path}` creates an empty qemu disk). |
 | Images | `GET /v2/computes/{c}/docker/images` | `GET /v3/computes/{c}/docker/images` | same | no | Not exercised. |
@@ -82,5 +82,5 @@ v2 calls the provider makes: 49. Of those, 36 are the same, 11 changed and 2 rem
 
 ## Not ported yet
 
-Snapshots, drawings, images and computes: the v3 client answers them with an error that says so (`IsNotOnV3`). Their rows above show what each needs: snapshots and drawings only need a test run against 3.x; images need the new `/v3/images` endpoints and a field mapping; computes need the local compute to be listed by the server.
+Images and computes: the v3 client answers them with an error that says so (`IsNotOnV3`). Their rows above show what each needs: images need the new `/v3/images` endpoints and a field mapping; computes need the local compute to be listed by the server.
 

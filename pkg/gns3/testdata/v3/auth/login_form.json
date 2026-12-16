@@ -1,0 +1,17 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "_notes": "Form-encoded login, the route the client uses (fields in the order Go url.Values.Encode writes them). access_token redacted by RecordFixture.",
+  "request": {
+    "method": "POST",
+    "path": "/v3/access/users/login",
+    "text": "password=admin&username=admin"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "access_token": "<redacted>",
+      "token_type": "bearer"
+    }
+  }
+}
