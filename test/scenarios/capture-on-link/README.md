@@ -9,7 +9,7 @@ Builds a project `tf-scenario-capture-on-link` with two VPCS nodes, `PC1` at (-1
 - `action.gns3_start_nodes.start` and `action.gns3_start_capture.pc1_pc2` (file name `capture-on-link.pcap`, `DLT_EN10MB`), which `lifecycle { action_trigger { events = [after_create] } }` on the link runs in that order. GNS3 refuses a capture while no device on the link is running (409 "Cannot capture because there is no running device on this link"), and the capture action never starts nodes itself, so the nodes are started first. The trigger is on the link because it is the last resource created, as in [actions-start-stop](../actions-start-stop/README.md).
 - `action.gns3_stop_capture.pc1_pc2`, which nothing in the configuration triggers. `checks.ps1` invokes it.
 
-The actions need Terraform 1.14 or later and first ship in provider 0.4.0. `main.tf` pins 0.3.0 like the other scenarios, and `scenario.json` sets `"minVersion": "0.4.0"`, so a published run skips it until the pin moves.
+The actions need Terraform 1.14 or later and first ship in provider 0.4.0. `main.tf` pins the current release like the other scenarios, and `scenario.json` sets `"minVersion": "0.4.0"`, so a published run with an older pin would skip it.
 
 ## What checks.ps1 verifies
 

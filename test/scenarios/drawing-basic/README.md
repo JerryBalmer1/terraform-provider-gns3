@@ -11,7 +11,7 @@ Builds a project `tf-scenario-drawing-basic` with two `gns3_drawing` resources a
 
 `box` is locked on purpose. GNS3 refuses to delete a locked drawing (409 "cannot be deleted because it is locked"), so the destroy that `Gns3Range` runs at the end only succeeds because the provider unlocks it first.
 
-Drawings first ship in provider 0.4.0. `main.tf` pins 0.3.0 like the other scenarios, and `scenario.json` sets `"minVersion": "0.4.0"`, so a published run skips it until the pin moves.
+Drawings first ship in provider 0.4.0. `main.tf` pins the current release like the other scenarios, and `scenario.json` sets `"minVersion": "0.4.0"`, so a published run with an older pin would skip it.
 
 ## What checks.ps1 verifies
 

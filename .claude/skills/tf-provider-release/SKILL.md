@@ -38,7 +38,7 @@ Every one of these changes in the same task. Worked example, labelled as such:
 | [README.md](../../../README.md) | "Registry address `JerryBalmer1/gns3`, version 0.5.0." The version badge reads the Registry live and is not edited. |
 | [CLAUDE.md](../../../CLAUDE.md) | "version 0.5.0" in the first paragraph, and the `main.tf` pin in "Scenario tests" |
 | [manual-check-list.md](../../../manual-check-list.md) | item 0.1 (provider version and exported type names) |
-| `test/scenarios/*/main.tf` | `version = "0.5.0"` for `JerryBalmer1/gns3`; `Gns3Range` checks the lock file against it |
+| `test/scenarios/*/main.tf` | `version = "0.5.0"` for `JerryBalmer1/gns3`; `Gns3Range` (published mode) checks the lock file against `VERSION` |
 
 ## Checks before the owner tags
 
@@ -47,16 +47,13 @@ Every one of these changes in the same task. Worked example, labelled as such:
 
 ## Tag and push order (the owner does this)
 
-1. **Tag.** Put `v<version>` (for example `v0.3.0`) on the release commit, the one that carries the renamed changelog heading and every version bump. [release.yml](../../../.github/workflows/release.yml) triggers on `v*` tags.
-2. **Push the tag before `main`.** This repo doesn't write the reason down. It follows from the [pre-push](../../../.githooks/pre-push) hook:
-   - A tag push runs `Release`, which uses `Gns3Range -Dev` and needs nothing from the Registry.
-   - A `main` push runs `Lint, Test, Gns3Range` in published mode. That fails until the Registry serves the version the scenario pins now name.
-   - So push the tag, wait for the Registry, then push `main`.
+1. **Push `main` first, before any tag exists.** `VERSION` is then ahead of the newest local `v*` tag, so the [pre-push](../../../.githooks/pre-push) hook runs `Lint, Test, Gns3Range -Dev`, which needs nothing from the Registry. A local tag for `VERSION` makes the hook pick published mode instead, and `terraform init` fails until the Registry serves the release ([.githooks/README.md](../../../.githooks/README.md)). If the tag already exists locally, delete it, push `main`, then tag again.
+2. **Tag and push the tag.** Put `v<version>` (for example `v0.3.0`) on the pushed release commit, the one that carries the renamed changelog heading and every version bump. [release.yml](../../../.github/workflows/release.yml) triggers on `v*` tags. A tag push runs `Release`, which uses `Gns3Range -Dev`.
 
 ## Registry propagation check
 
 - **Wait for it:** after the owner pushes the tag, run `Invoke-Build RegistryCheck -Version X.Y.Z`. It polls `https://registry.terraform.io/v1/providers/JerryBalmer1/gns3` every 30 seconds and prints each poll. It passes once `.version` equals `-Version`, and fails after `-TimeoutMinutes` (default 15). The README badge reads the same URL.
-- **Prove it:** then run `Invoke-Build Gns3Range` (published mode). It passes only when `terraform init` can fetch the pinned version and `.terraform.lock.hcl` locks `registry.terraform.io/jerrybalmer1/gns3` at that version. After that, the owner can push `main`.
+- **Prove it:** then run `Invoke-Build Gns3Range` (published mode). It passes only when `terraform init` can fetch the pinned version and `.terraform.lock.hcl` locks `registry.terraform.io/jerrybalmer1/gns3` at that version. That proves the published release; `main` is already pushed.
 - **Propagation time:** `Invoke-Build RegistryCheck` bounds it with `-TimeoutMinutes`. The repo records no measured figure.
 
 ## Signing, GPG key and Actions secrets

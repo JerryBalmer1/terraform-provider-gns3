@@ -6,7 +6,7 @@ See also: [actions-start-stop](../actions-start-stop/README.md), [closed-project
 
 Builds a user VPCS template `tf-scenario-template-roundtrip` with `gns3_template` (no `properties`, so the server's defaults apply), a project of the same name, and one node `PC1` at (0, 0) whose `template_id` is `gns3_template.pc.template_id`. Nothing is linked and the node is not started.
 
-`gns3_template` first ships in 0.3.0, and `main.tf` pins 0.3.0 like the other scenarios. `scenario.json` sets `"minVersion": "0.3.0"`: with the 0.2.0 pin, published runs skipped it, because 0.2.0 has no `gns3_template` and apply fails with `Error: Invalid resource type` (seen 2026-10-16).
+`gns3_template` first ships in 0.3.0, and `main.tf` pins the current release like the other scenarios. `scenario.json` sets `"minVersion": "0.3.0"`: with the 0.2.0 pin, published runs skipped it, because 0.2.0 has no `gns3_template` and apply fails with `Error: Invalid resource type` (seen 2026-10-16).
 
 ## What checks.ps1 verifies
 
