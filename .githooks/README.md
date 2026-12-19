@@ -27,6 +27,8 @@ The scenarios (`hooks.rangeTask`, `Gns3Range`) run against the released provider
 
 The hook prints `pre-push: scenarios on main run in <mode> mode: <why>.` before it runs anything, and `PRE_PUSH_DRY_RUN=1` shows the resulting command. A tag push still runs `Release`. It reads the tags of the local clone (no fetch), so a tag created elsewhere and not fetched makes `VERSION` look ahead for as long as it is missing. The comparison is tested with fixed inputs in `internal/githooks/prepush_test.go`; the choice made from the real tags of this clone has not been seen by anyone but a push.
 
+The reverse also happens: a `v*` tag for a new release created in this clone before `main` is pushed makes `VERSION` look released, so the push to `main` runs the scenarios in `published` mode against a release the Registry does not have yet, and they fail at `terraform init` and block the push. Push `main` first and create the tag after it; if the tag already exists locally, delete it (`git tag -d v<version>`), push `main`, then create the tag again and push it. A tag push is not affected, because `Release` always runs the scenarios with `-Dev`.
+
 ## What pre-commit does
 
 1. `git write-tree` and `git checkout-index` export the staged tree (the index, not the working tree) to a temp dir. Unstaged edits are not checked.
