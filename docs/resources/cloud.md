@@ -6,6 +6,7 @@ description: |-
   A cloud node, the built-in GNS3 node that connects a lab to the GNS3 server's own network: a host network interface, a tap device or a UDP tunnel. Use it to bridge a lab to a physical or virtual host network.
   gns3_node is the catch-all for everything else: any node type, and any setting this resource does not model. A property that is not an attribute here cannot be reached from this resource; use gns3_node with node_type = "cloud" for it.
   Each port block is one port of the node and maps it to something on the server's host. The server does not check that the host interface exists when it creates the node (it accepts any name), so the mapping is only as good as the name you give. Without port blocks the server maps every interface it finds on its host, which differs from host to host, so the provider leaves that default alone (it is not drift) and ports shows what the server made. With port blocks, those blocks are the node's whole port list and are applied in place. Removing every port block stops managing the ports and leaves them as they are.
+  GNS3 3.x. A 3.x server numbers a cloud's ports by their position, where 2.2 kept the number it was given, so on 3.x each port_number must equal the block's position (0, 1, 2, ...) and the apply fails, before anything is sent, when it does not. A udp port is still written interface = "udp:<lport>:<rhost>:<rport>" (plain numbers, no leading zeros); the provider turns it into the lport, rhost and rport the 3.x server wants and back. (docs/api-drift-v3.md, "Typed nodes".)
 ---
 
 # gns3_cloud (Resource)
@@ -15,6 +16,8 @@ A cloud node, the built-in GNS3 node that connects a lab to the GNS3 server's ow
 `gns3_node` is the catch-all for everything else: any node type, and any setting this resource does not model. A property that is not an attribute here cannot be reached from this resource; use `gns3_node` with `node_type = "cloud"` for it.
 
 Each `port` block is one port of the node and maps it to something on the server's host. The server does not check that the host interface exists when it creates the node (it accepts any name), so the mapping is only as good as the name you give. Without `port` blocks the server maps every interface it finds on its host, which differs from host to host, so the provider leaves that default alone (it is not drift) and `ports` shows what the server made. With `port` blocks, those blocks are the node's whole port list and are applied in place. Removing every `port` block stops managing the ports and leaves them as they are.
+
+**GNS3 3.x.** A 3.x server numbers a cloud's ports by their position, where 2.2 kept the number it was given, so on 3.x each `port_number` must equal the block's position (0, 1, 2, ...) and the apply fails, before anything is sent, when it does not. A `udp` port is still written `interface = "udp:<lport>:<rhost>:<rport>"` (plain numbers, no leading zeros); the provider turns it into the `lport`, `rhost` and `rport` the 3.x server wants and back. (`docs/api-drift-v3.md`, "Typed nodes".)
 
 ## Example Usage
 

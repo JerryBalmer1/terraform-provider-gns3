@@ -197,7 +197,10 @@ var qemuKind = func() typedNodeKind[qemuModel] {
 			"Every attribute but `name` and `project_id` is optional, and a server default you leave unset is not drift: the attribute shows what the server chose. " +
 			"Set `platform` or `qemu_path`; the server cannot create the node without one. " +
 			"Every setting here is changed in place; `ports` and `console` are re-read after a change that can alter them. " +
-			"There is no `startup_config`: GNS3 2.2 config disks do not work on Windows computes (see `gns3_node`).",
+			"There is no `startup_config`: GNS3 2.2 config disks do not work on Windows computes (see `gns3_node`).\n\n" +
+			"**Not supported on GNS3 3.x.** The 3.0.6 test container has no QEMU (a qemu node create is HTTP 409 `QEMU binary 'qemu-system-None' cannot be found`), " +
+			"so what a 3.x server accepts and returns for a qemu node was never seen and this resource fails there with an error that says so. " +
+			"Use `gns3_node` with `node_type = \"qemu\"`. (`docs/api-drift-v3.md`, \"Typed nodes\".)",
 		attributes: attrs,
 		common:     func(m *qemuModel) *nodeCommon { return &m.nodeCommon },
 		validate:   validateQemu,

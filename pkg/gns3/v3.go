@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -156,7 +157,7 @@ func (c *v3Client) StopCapture(ctx context.Context, projectID, linkID string) (*
 type notOnV3Error struct{ what string }
 
 func (e *notOnV3Error) Error() string {
-	return fmt.Sprintf("%s is not supported on GNS3 3.x by this provider release (it is ported for projects, templates, nodes, links, drawings, snapshots and the node power and capture actions only; see docs/api-v3-map.md)", e.what)
+	return fmt.Sprintf("%s is not supported on GNS3 3.x by this provider release (it is ported for projects, templates, nodes, links, drawings, snapshots, images and the node power and capture actions only; see docs/api-v3-map.md)", e.what)
 }
 
 // IsNotOnV3 reports whether err says a call is not ported to the v3 API.
@@ -174,14 +175,137 @@ func (c *v3Client) ListComputes(context.Context) ([]Compute, error) {
 func (c *v3Client) GetCompute(context.Context, string) (*Compute, error) {
 	return nil, notOnV3("reading a compute")
 }
-func (c *v3Client) ListImages(context.Context, string, string) ([]Image, error) {
-	return nil, notOnV3("images")
-}
-func (c *v3Client) UploadImage(context.Context, string, string, string, io.Reader) error {
-	return notOnV3("images")
-}
+
+// ListDockerImages stays refused on 3.x. The old route is still routed
+// (GET /v3/computes/local/docker/images, docs/api-v3-map.md), but the only
+// answer seen was 409 "Cannot connect to unix socket /var/run/docker.sock" from
+// a container without a Docker daemon, so its success shape was never observed
+// (docs/api-drift-v3.md, "Not probed"). Nothing in the provider calls it.
 func (c *v3Client) ListDockerImages(context.Context, string) ([]string, error) {
-	return nil, notOnV3("images")
+	return nil, notOnV3("listing Docker images")
+}
+
+// v3Image is an image as GET /v3/images and GET /v3/images/{path} return it.
+type v3Image struct {
+	Filename          string `json:"filename"`
+	Path              string `json:"path"`
+	ImageType         string `json:"image_type"`
+	ImageSize         int64  `json:"image_size"`
+	Checksum          string `json:"checksum"`
+	ChecksumAlgorithm string `json:"checksum_algorithm"`
+}
+
+// image maps a v3 image onto Image: checksum is md5sum, image_size is
+// filesize. 3.0.6 reports "md5" for every image seen (docs/api-drift-v3.md); any
+// other algorithm would put a hash in MD5Sum that is not one, so it is an error.
+func (i v3Image) image() (Image, error) {
+	if i.ChecksumAlgorithm != "md5" {
+		return Image{}, fmt.Errorf("GNS3 3.x reports a %q checksum for image %q; this provider release compares MD5 only", i.ChecksumAlgorithm, i.Path)
+	}
+	return Image{Filename: i.Filename, Path: i.Path, MD5Sum: i.Checksum, Filesize: i.ImageSize, ImageType: i.ImageType}, nil
+}
+
+// emulatorImageType is the image_type the 3.x server gives a file of each
+// emulator (the dynamips emulator's images are "ios").
+func emulatorImageType(emulator string) (string, bool) {
+	switch emulator {
+	case "qemu", "iou":
+		return emulator, true
+	case "dynamips":
+		return "ios", true
+	}
+	return "", false
+}
+
+// v3ImagePath is the path after /v3/images/ for an image's file name or the
+// absolute path the server reported. Each segment is escaped; an absolute path
+// keeps its leading "/" as an empty first segment ("/v3/images//root/..."),
+// which the server accepts (DELETE answered 204, GET 200).
+func v3ImagePath(p string) string {
+	segs := strings.Split(p, "/")
+	for i, s := range segs {
+		segs[i] = pathEscape(s)
+	}
+	return "/v3/images/" + strings.Join(segs, "/")
+}
+
+// ListImages is GET /v3/images[?image_type=...]. v3 has one list for the whole
+// controller, so computeID is not sent (3.0.6 has no per-compute image list) and
+// emulator becomes the image_type filter (qemu, iou; dynamips is ios). The list
+// is the server's: names are not unique, the same file name can appear in more
+// than one folder.
+// GET /v3/images in the server's OpenAPI document; recorded in testdata/v3/images/list.
+func (c *v3Client) ListImages(ctx context.Context, _, emulator string) ([]Image, error) {
+	endpoint := "/v3/images"
+	if t, ok := emulatorImageType(emulator); ok {
+		endpoint += "?image_type=" + url.QueryEscape(t)
+	}
+	var raw []v3Image
+	if err := c.do(ctx, http.MethodGet, endpoint, nil, &raw); err != nil {
+		return nil, err
+	}
+	out := make([]Image, 0, len(raw))
+	for _, r := range raw {
+		img, err := r.image()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, img)
+	}
+	return out, nil
+}
+
+// GetImage is GET /v3/images/{path}: path is a file name ("x.img"), a path under
+// the images folder ("sub/x.img") or the absolute path the server reported. A
+// missing image is 404 "Image '<path>' not found". A bare file name that exists
+// in two folders is answered 500 "Database error detected" (probed, see
+// docs/api-drift-v3.md): read it by its absolute path.
+func (c *v3Client) GetImage(ctx context.Context, path string) (*Image, error) {
+	var raw v3Image
+	if err := c.do(ctx, http.MethodGet, v3ImagePath(path), nil, &raw); err != nil {
+		return nil, err
+	}
+	img, err := raw.image()
+	if err != nil {
+		return nil, err
+	}
+	return &img, nil
+}
+
+// DeleteImage is DELETE /v3/images/{path}: 204, 404 once gone, 409 "Image '<n>'
+// is used by one or more templates: <names>" and 400 for a bare file name that
+// matches several images (pass the absolute path).
+func (c *v3Client) DeleteImage(ctx context.Context, path string) error {
+	return c.do(ctx, http.MethodDelete, v3ImagePath(path), nil, nil)
+}
+
+// UploadImage is POST /v3/images/upload/{filename} with the raw file as the body:
+// 201 with the image. computeID and emulator are not sent: the server picks the
+// folder from the type it detects in the file's content. A name that exists
+// already is answered 500 "Database error detected" (UNIQUE constraint), so the
+// caller checks first; this call never retries. The upload is not bound by
+// Config.Timeout, only by ctx.
+func (c *v3Client) UploadImage(ctx context.Context, _, _, filename string, content io.Reader) error {
+	segs := strings.Split(filename, "/")
+	for i, s := range segs {
+		segs[i] = pathEscape(s)
+	}
+	endpoint := "/v3/images/upload/" + strings.Join(segs, "/")
+	size := int64(-1)
+	if f, ok := content.(interface{ Stat() (os.FileInfo, error) }); ok {
+		fi, err := f.Stat()
+		if err != nil {
+			return fmt.Errorf("GNS3 API POST %s: reading image size: %w", endpoint, err)
+		}
+		size = fi.Size()
+	}
+	if content == nil {
+		content, size = strings.NewReader(""), 0
+	}
+	upload := *c.httpClient
+	upload.Timeout = 0
+	_, _, err := c.sendStream(ctx, &upload, http.MethodPost, endpoint, content, size, "application/octet-stream", "")
+	return err
 }
 
 // CreateNodeFromTemplate is POST /v3/projects/{project_id}/templates/{template_id}.

@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
-# generic: copy to any Invoke-Build repo
+# generic: copy to any Invoke-Build repo (the VERSION and -Dev logic below is this repo's)
 # Runs the build before git push (Git for Windows runs this under its bash). Enable it once per
 # clone with `Invoke-Build Setup`, which sets core.hooksPath=.githooks and hooks.rangeTask (the
 # repo's scenario task, the one that needs a live test environment).
 #
 #   any tag pushed        -> Invoke-Build Release   (the full chain)
-#   branch main pushed    -> Invoke-Build Lint, Test, <hooks.rangeTask>
+#   branch main pushed    -> Invoke-Build Lint, Test, <hooks.rangeTask> [-Dev]
 #   any other branch      -> Invoke-Build Lint, Test
+#
+# On main the scenarios run the released provider from the Registry, unless the VERSION file is ahead
+# of the newest v* tag: that release is not on the Registry yet, so they run with -Dev (a build of this
+# checkout) instead. The hook prints which mode it chose and why (see lib-version.sh).
 #
 # A failing task blocks the push and is named. PRE_PUSH_DRY_RUN=1 prints the tasks and exits 0.
 # git passes "<local ref> <local sha> <remote ref> <remote sha>" per ref on stdin.
 
 set -u
 root="$(git rev-parse --show-toplevel)" || exit 1
+# shellcheck source=lib-version.sh
+. "$root/.githooks/lib-version.sh"
 zero='0000000000000000000000000000000000000000'
 
 level=0 # 0 nothing to check, 1 branch, 2 main, 3 tag
@@ -37,12 +43,27 @@ case "$level" in
             exit 1
         fi
         tasks=(Lint Test "$range")
+        # The published check (the default), or the local build when VERSION is not released yet.
+        mapfile -t tags < <(git -C "$root" tag --list 'v*')
+        if ! mode_line="$(prepush_mode "$(cat "$root/VERSION" 2>/dev/null)" ${tags[@]+"${tags[@]}"})"; then
+            echo "pre-push: cannot choose the scenario mode: $mode_line. Push blocked." >&2
+            exit 1
+        fi
+        mode="${mode_line%% *}"
+        echo "pre-push: scenarios on main run in $mode mode: ${mode_line#* }."
         ;;
     *) tasks=(Lint Test) ;;
 esac
 
+# The range task takes -Dev (a build of this checkout, not the Registry release) in dev mode.
+task_args() {
+    if [ "${mode:-}" = "dev" ] && [ "$1" = "${range:-}" ]; then echo " -Dev"; fi
+}
+
 if [ "${PRE_PUSH_DRY_RUN:-}" = "1" ]; then
-    echo "pre-push (dry run): would run Invoke-Build ${tasks[*]}"
+    shown=""
+    for task in "${tasks[@]}"; do shown="$shown $task$(task_args "$task")"; done
+    echo "pre-push (dry run): would run Invoke-Build$shown"
     exit 0
 fi
 
@@ -52,8 +73,8 @@ if ! command -v pwsh >/dev/null 2>&1; then
 fi
 
 for task in "${tasks[@]}"; do
-    echo "pre-push: Invoke-Build $task"
-    if ! pwsh -NoProfile -NonInteractive -Command "Invoke-Build -Task '$task' -File '$root/.build.ps1'; exit [int](-not \$?)"; then
+    echo "pre-push: Invoke-Build $task$(task_args "$task")"
+    if ! pwsh -NoProfile -NonInteractive -Command "Invoke-Build -Task '$task' -File '$root/.build.ps1'$(task_args "$task"); exit [int](-not \$?)"; then
         echo "pre-push: Invoke-Build $task failed. Push blocked." >&2
         exit 1
     fi

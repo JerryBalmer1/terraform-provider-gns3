@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strconv"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -51,6 +53,8 @@ func NewCloudResource() resource.Resource {
 
 var cloudKind = typedNodeKind[cloudModel]{
 	resourceName: "cloud",
+	v3:           true,
+	toV3:         cloudPropsToV3,
 	description: "A cloud node, the built-in GNS3 node that connects a lab to the GNS3 server's own network: a host network " +
 		"interface, a tap device or a UDP tunnel. Use it to bridge a lab to a physical or virtual host network.\n\n" +
 		"`gns3_node` is the catch-all for everything else: any node type, and any setting this resource does not model. " +
@@ -60,7 +64,12 @@ var cloudKind = typedNodeKind[cloudModel]{
 		"the name you give. Without `port` blocks the server maps every interface it finds on its host, which differs from host to " +
 		"host, so the provider leaves that default alone (it is not drift) and `ports` shows what the server made. " +
 		"With `port` blocks, those blocks are the node's whole port list and are applied in place. " +
-		"Removing every `port` block stops managing the ports and leaves them as they are.",
+		"Removing every `port` block stops managing the ports and leaves them as they are.\n\n" +
+		"**GNS3 3.x.** A 3.x server numbers a cloud's ports by their position, where 2.2 kept the number it was given, so on 3.x each `port_number` " +
+		"must equal the block's position (0, 1, 2, ...) and the apply fails, before anything is sent, when it does not. " +
+		"A `udp` port is still written `interface = \"udp:<lport>:<rhost>:<rport>\"` (plain numbers, no leading zeros); " +
+		"the provider turns it into the `lport`, `rhost` and `rport` the 3.x server wants and back. " +
+		"(`docs/api-drift-v3.md`, \"Typed nodes\".)",
 	attributes: map[string]schema.Attribute{
 		"remote_console_type": schema.StringAttribute{
 			Optional: true, Computed: true,
@@ -152,6 +161,10 @@ var cloudKind = typedNodeKind[cloudModel]{
 				PortNumber int64  `json:"port_number"`
 				Type       string `json:"type"`
 				Interface  string `json:"interface"`
+				// A 3.x server describes a udp port with these three and no interface.
+				LPort *int64 `json:"lport"`
+				RHost string `json:"rhost"`
+				RPort *int64 `json:"rport"`
 			} `json:"ports_mapping"`
 		}
 		buf, _ := json.Marshal(n.Properties)
@@ -173,9 +186,13 @@ var cloudKind = typedNodeKind[cloudModel]{
 		}
 		out := make([]cloudPortModel, 0, len(p.Ports))
 		for _, e := range p.Ports {
+			iface := e.Interface
+			if e.Type == "udp" && iface == "" && e.LPort != nil && e.RPort != nil {
+				iface = fmt.Sprintf("udp:%d:%s:%d", *e.LPort, e.RHost, *e.RPort)
+			}
 			out = append(out, cloudPortModel{
 				Name: types.StringValue(e.Name), PortNumber: types.Int64Value(e.PortNumber),
-				Type: types.StringValue(e.Type), Interface: types.StringValue(e.Interface),
+				Type: types.StringValue(e.Type), Interface: types.StringValue(iface),
 			})
 		}
 		m.Port = out
@@ -225,4 +242,55 @@ func cloudPortsToAPI(ports []cloudPortModel) []map[string]any {
 		})
 	}
 	return out
+}
+
+// cloudPropsToV3 rewrites a cloud's ports_mapping for a 3.x server, which differs
+// from 2.2.61 in two ways (docs/api-drift-v3.md, "Typed nodes"):
+//   - it numbers the ports by position, whatever port_number was sent, where 2.2
+//     kept the numbers; a configuration whose port_number is not its position
+//     would come back different from the plan, so it is refused here;
+//   - a udp port is {lport, rhost, rport} with no interface, where 2.2 stored
+//     the interface string "udp:<lport>:<rhost>:<rport>" as given.
+func cloudPropsToV3(props map[string]json.RawMessage, diags *diag.Diagnostics) {
+	raw, ok := props["ports_mapping"]
+	if !ok {
+		return
+	}
+	var ports []map[string]any
+	if err := json.Unmarshal(raw, &ports); err != nil {
+		diags.AddError("Error preparing GNS3 cloud ports", err.Error())
+		return
+	}
+	for i, p := range ports {
+		at := path.Root("port").AtListIndex(i)
+		if n, _ := p["port_number"].(float64); int(n) != i {
+			diags.AddAttributeError(at.AtName("port_number"), "port_number must be the position on GNS3 3.x",
+				fmt.Sprintf("A GNS3 3.x server numbers a cloud's ports by their position, so the port in position %d must have port_number = %d, not %d. "+
+					"GNS3 2.2 kept the number a port was given.", i, i, int(n)))
+			continue
+		}
+		if p["type"] != "udp" {
+			continue
+		}
+		iface, _ := p["interface"].(string)
+		parts := strings.Split(iface, ":")
+		if len(parts) < 4 || parts[0] != "udp" {
+			diags.AddAttributeError(at.AtName("interface"), "A udp port needs interface = \"udp:<lport>:<rhost>:<rport>\"",
+				fmt.Sprintf("interface is %q. A GNS3 3.x server stores a udp port as a local port, a remote host and a remote port, so the provider reads them from this form.", iface))
+			continue
+		}
+		lport, lerr := strconv.Atoi(parts[1])
+		rport, rerr := strconv.Atoi(parts[len(parts)-1])
+		rhost := strings.Join(parts[2:len(parts)-1], ":")
+		if lerr != nil || rerr != nil || rhost == "" || fmt.Sprintf("udp:%d:%s:%d", lport, rhost, rport) != iface {
+			diags.AddAttributeError(at.AtName("interface"), "A udp port needs interface = \"udp:<lport>:<rhost>:<rport>\"",
+				fmt.Sprintf("interface is %q: <lport> and <rport> must be plain numbers and <rhost> a host name or address, for example udp:10000:127.0.0.1:10001.", iface))
+			continue
+		}
+		delete(p, "interface")
+		p["lport"], p["rhost"], p["rport"] = lport, rhost, rport
+	}
+	if !diags.HasError() {
+		props["ports_mapping"] = rawJSON(ports)
+	}
 }

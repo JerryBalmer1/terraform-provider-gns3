@@ -4,7 +4,7 @@
 
 # terraform-provider-gns3
 
-A Terraform provider for [GNS3](https://www.gns3.com/): projects, nodes, links, templates and emulator images on a GNS3 server, managed through its REST API, plus actions, list resources and functions. Registry address `JerryBalmer1/gns3`, version 0.4.0.
+A Terraform provider for [GNS3](https://www.gns3.com/): projects, nodes, links, templates and emulator images on a GNS3 server, managed through its REST API, plus actions, list resources and functions. Registry address `JerryBalmer1/gns3`, version 0.5.0.
 
 ## GNS3 version
 
@@ -66,7 +66,7 @@ provider "gns3" {
 | `scheme` | | `http` | `http` or `https` |
 | `username` | `GNS3_USERNAME` | | HTTP Basic auth (`auth = True` in `gns3_server.conf`) |
 | `password` | `GNS3_PASSWORD` | | Sensitive |
-| `token` | `GNS3_TOKEN` | | Sensitive. Bearer token for a GNS3 3.x server (v3 API); with no token, `username` and `password` are used to log in. A 2.2.x server ignores it. Not refreshed; see [GNS3 3.x](#gns3-3x) |
+| `token` | `GNS3_TOKEN` | | Sensitive. Bearer token for a GNS3 3.x server (v3 API); with no token, `username` and `password` are used to log in. A 2.2.x server ignores it. A `token` alone is not refreshed; with `username` and `password` a 401 logs in again; see [GNS3 3.x](#gns3-3x) |
 | `insecure_skip_verify` | | `false` | Skip TLS verification for `https` |
 | `open_closed_projects` | | `true` | Open a closed project when a node, link or action needs it (see [Behaviour worth knowing](#behaviour-worth-knowing)) |
 
@@ -193,7 +193,7 @@ Run an action on demand with `terraform apply -invoke=action.gns3_start_nodes.al
 - `gns3_drawing` manages an SVG shape or label on the canvas (`svg`, `x`, `y`, `z`, `rotation`, `locked`). `svg` must be SVG: GNS3 replaces anything else with `<svg></svg>`, so the provider refuses it at plan time. Destroying a locked drawing unlocks it first, because GNS3 will not delete a locked one.
 - `private_config` on `gns3_node` (dynamips only, marked sensitive) is written to the router's `configs/i<dynamips_id>_private-config.cfg` like `startup_config` is to its startup file, and refused at plan time on every other node type. It is sensitive because it holds keys; `startup_config` is not sensitive. GNS3 2.2.61 rewrites a dynamips router's startup file when the router is renamed, so a rename writes `startup_config` and `private_config` again in the same apply and the plan stays empty.
 - `ports` is read back from the server after create, so `gns3_link` can reference `gns3_node.x.ports[n]`.
-- `gns3_image` uploads a qemu, iou or dynamips image from `source_url` or `source_path`, checking `md5sum` first when it is set. **Destroying it leaves the file on the compute**: GNS3 2.2 has no API to delete images, so destroy only removes it from state and warns. A file of the same name with different content is never overwritten at create. Docker images are not covered; GNS3 pulls them itself.
+- `gns3_image` uploads a qemu, iou or dynamips image from `source_url` or `source_path`, checking `md5sum` first when it is set. **On GNS3 2.2 destroying it leaves the file on the compute**: 2.2 has no API to delete images, so destroy only removes it from state and warns. **On GNS3 3.x destroy deletes the image**, and fails with the server's list of templates while one uses it. A file of the same name with different content is never overwritten at create. Docker images are not covered; GNS3 pulls them itself.
 - `gns3_template` manages a user template; its type-specific fields go in `properties` as JSON. GNS3 2.2 does not check those in an update, so the provider tries a change on a throwaway template first. Built-in templates stay with the `gns3_template` data source. To start a lab of your own, copy [lab-template/](lab-template/README.md).
 
 ### GNS3 3.x
@@ -202,12 +202,12 @@ The provider speaks the v3 API of a GNS3 3.x server (tested on **3.0.6**, in a L
 
 | | Types |
 |---|---|
-| **Work on 3.x** | Resources `gns3_project`, `gns3_template`, `gns3_node`, `gns3_link` (with capture) and `gns3_drawing`; data sources `gns3_project`, `gns3_template` and `gns3_version`; list resources `gns3_project`, `gns3_node` and `gns3_template`; actions `gns3_start_nodes`, `gns3_stop_nodes`, `gns3_suspend_nodes`, `gns3_reload_nodes`, `gns3_start_capture`, `gns3_stop_capture` and `gns3_snapshot`; the provider functions |
-| **Not ported** (fail on 3.x with "... is not supported on GNS3 3.x by this provider release") | Resources `gns3_ethernet_switch`, `gns3_nat`, `gns3_cloud`, `gns3_qemu` and `gns3_image`; data sources `gns3_image` and `gns3_compute` |
+| **Work on 3.x** | Resources `gns3_project`, `gns3_template`, `gns3_node`, `gns3_ethernet_switch`, `gns3_cloud`, `gns3_link` (with capture), `gns3_drawing` and `gns3_image` (destroy deletes the image on 3.x); data sources `gns3_project`, `gns3_template`, `gns3_image` and `gns3_version`; list resources `gns3_project`, `gns3_node` and `gns3_template`; actions `gns3_start_nodes`, `gns3_stop_nodes`, `gns3_suspend_nodes`, `gns3_reload_nodes`, `gns3_start_capture`, `gns3_stop_capture` and `gns3_snapshot`; the provider functions |
+| **Not ported** (fail on 3.x with "... is not supported on GNS3 3.x by this provider release") | Resources `gns3_nat` and `gns3_qemu` (the test server cannot create either); data source `gns3_compute` (the server cannot read its own local compute) |
 
 `TestAccV3NotPorted` applies each not-ported type against 3.0.6 and checks for that error. What differs between the two APIs is in [docs/api-v3-map.md](docs/api-v3-map.md).
 
-The login token is not refreshed. 3.0.6 issues tokens that last 24 hours (`jwt_access_token_expire_minutes`, default 1440), longer than a normal run, and every Terraform command starts a new provider process that logs in again. An expired `token`, or a server set to a shorter lifetime, shows `GNS3 API <method> <endpoint> returned HTTP 401: Could not validate credentials`.
+A `token` alone is never refreshed. With `username` and `password` set, a request answered 401 (the token expired, or the server restarted with a new key) makes the provider log in once more and repeat that request once; a file upload is not repeated. 3.0.6 issues tokens that last 24 hours (`jwt_access_token_expire_minutes`, default 1440), longer than a normal run, and every Terraform command starts a new provider process that logs in again. An expired `token`, or a server set to a shorter lifetime, shows `GNS3 API <method> <endpoint> returned HTTP 401: Could not validate credentials`.
 
 ## Local development loop
 
@@ -297,14 +297,14 @@ fmt.Println(v.Version)
 
 - **Client unit tests** (`pkg/gns3/*_test.go`): each client method is replayed against `httptest` from a fixture in `pkg/gns3/testdata/<area>/<name>.json`. The harness checks the method, the path and the JSON request body. Each fixture names its provenance in `_header` and its docs page in `_source`. Every fixture is recorded from a local Windows GNS3 2.2.61 server (2026-10-07; the image fixtures 2026-10-15) except `images/docker_list.json`, which is `hand-written from docs, not recorded` because a Windows compute has no Docker; `_notes` says how a recording was set up when that is not obvious. Node file fixtures carry `text` instead of `body` for their raw, non-JSON content.
 - **Provider unit tests** (`internal/provider/*_test.go`, `Test*` without `Acc`): the same create, update, import, replace and destroy steps as the acceptance tests, run with `resource.UnitTest` against the in-memory fake in `fakeserver_test.go`. They drive the real Terraform CLI on `PATH`. The `TestExamples` test applies every `examples/resources/*/resource.tf` and requires an empty plan afterwards.
-- **Acceptance tests** (`TestAcc*`, run only with `TF_ACC=1`): the same steps against the live server in `GNS3_HOST`/`GNS3_PORT`/... . They create projects named `tf-acc-*`, plus `tf-example-project`, `tf-example-node` and `tf-example-link` from the examples, and destroy them at the end. The image tests upload small generated files named `tf-acc-image*.img` to the qemu images folder, and those stay there: GNS3 2.2 cannot delete images. `Invoke-Build TestAcc -AutoStart` keeps them in its own `$env:TEMP\gns3\data\images`. `TestAccExamples` skips the `gns3_image` example (a 612 MiB download); the image tests cover it. `TestAccExamples` is the idempotency test: a fresh apply of each example must leave an empty plan.
+- **Acceptance tests** (`TestAcc*`, run only with `TF_ACC=1`): the same steps against the live server in `GNS3_HOST`/`GNS3_PORT`/... . They create projects named `tf-acc-*`, plus `tf-example-project`, `tf-example-node` and `tf-example-link` from the examples, and destroy them at the end. The image tests upload small generated files named `tf-acc-image*.img` to the qemu images folder; on 2.2 those stay there (GNS3 2.2 cannot delete images), on 3.x destroy deletes them. `Invoke-Build TestAcc -AutoStart` keeps them in its own `$env:TEMP\gns3\data\images`. `TestAccExamples` skips the `gns3_image` example (a 612 MiB download); the image tests cover it. `TestAccExamples` is the idempotency test: a fresh apply of each example must leave an empty plan.
 
 ## Not here yet
 
 | Feature | Why |
 |---|---|
 | Typed resources for docker, iou and vpcs | `gns3_node` covers these types for now. Docker and IOU nodes need a Linux compute (GNS3 2.2 runs docker containers and IOU images only there), so they wait until one is available to probe and test against; vpcs is next. |
-| GNS3 3.x for the rest of the types | 3.x (tested on 3.0.6) works for projects, templates, nodes, links, capture, drawings, snapshots and the node actions; see [docs/api-v3-map.md](docs/api-v3-map.md). Not ported: `gns3_ethernet_switch`, `gns3_nat`, `gns3_cloud`, `gns3_qemu`, `gns3_image` (and its data source) and the `gns3_compute` data source; each fails on 3.x with an error that says so. |
+| GNS3 3.x for the rest of the types | 3.x (tested on 3.0.6) works for projects, templates, nodes, `gns3_ethernet_switch`, `gns3_cloud`, links, capture, drawings, snapshots, images and the node actions; see [docs/api-v3-map.md](docs/api-v3-map.md). Not ported: `gns3_nat` and `gns3_qemu` (a node of either type cannot be created in the test container: it has no `virbr0` interface and no QEMU) and the `gns3_compute` data source; each fails on 3.x with an error that says so. |
 | Project export/import | These are file transfers (`/export`, `/import` stream a .gns3project archive), not resources. |
 | `startup_config` on qemu, iou and docker | Only `vpcs` and `dynamips` nodes have it. GNS3 2.2 config disks for qemu do not work on Windows computes, and iou and docker have no probed startup file yet; configure those after boot with Ansible, or cloud-init where the image supports it. |
 

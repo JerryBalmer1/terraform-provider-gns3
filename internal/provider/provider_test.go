@@ -64,6 +64,20 @@ func accEnv(t *testing.T) testEnv {
 	}
 }
 
+// isV3 reports whether the server behind the environment is a GNS3 3.x one.
+// An acceptance environment without TF_ACC makes no call (resource.Test skips
+// the test later, and no server may be there).
+func (e testEnv) isV3(t *testing.T) bool {
+	t.Helper()
+	if e.fake == nil && os.Getenv("TF_ACC") == "" {
+		return false
+	}
+	if _, err := e.client.GetVersion(context.Background()); err != nil {
+		t.Fatalf("GET version: %v", err)
+	}
+	return e.client.APIVersion() == "v3"
+}
+
 func nullProviderModel() providerModel {
 	return providerModel{
 		Host: types.StringNull(), Port: types.Int64Null(), Scheme: types.StringNull(),

@@ -16,16 +16,47 @@ type ImagesAPI interface {
 	ListImages(ctx context.Context, computeID, emulator string) ([]Image, error)
 	UploadImage(ctx context.Context, computeID, emulator, filename string, content io.Reader) error
 	ListDockerImages(ctx context.Context, computeID string) ([]string, error)
+	// GetImage reads one image by file name or by the path the server reported
+	// (GNS3 3.x only; GNS3 2.2 has no such endpoint and answers an error that
+	// IsNotOnV2 recognises).
+	GetImage(ctx context.Context, path string) (*Image, error)
+	// DeleteImage deletes one image by the path the server reported (GNS3 3.x
+	// only; GNS3 2.2 has no endpoint that deletes an image).
+	DeleteImage(ctx context.Context, path string) error
 }
 
 // Image is one entry of a compute's image list for qemu, iou or dynamips.
-// Path is relative to the emulator's images folder (QEMU, IOU or IOS) when
-// the file is inside it, and absolute otherwise; Filename is its base name.
+// On GNS3 2.2 Path is relative to the emulator's images folder (QEMU, IOU or
+// IOS) when the file is inside it, and absolute otherwise; Filename is its base
+// name. On GNS3 3.x Path is always the absolute path on the server, MD5Sum is
+// the server's checksum (always MD5, checked) and ImageType is what the server
+// detected from the file's content: qemu, ios (the dynamips emulator) or iou.
+// ImageType is empty on 2.2.
 type Image struct {
-	Filename string `json:"filename"`
-	Path     string `json:"path"`
-	MD5Sum   string `json:"md5sum"`
-	Filesize int64  `json:"filesize"`
+	Filename  string `json:"filename"`
+	Path      string `json:"path"`
+	MD5Sum    string `json:"md5sum"`
+	Filesize  int64  `json:"filesize"`
+	ImageType string `json:"image_type,omitempty"`
+}
+
+type notOnV2Error struct{ what string }
+
+func (e *notOnV2Error) Error() string {
+	return fmt.Sprintf("%s is a GNS3 3.x call; GNS3 2.2 has no such endpoint (docs/api-drift.md, \"No endpoint deletes an image\")", e.what)
+}
+
+// IsNotOnV2 reports whether err says a call exists only on GNS3 3.x.
+func IsNotOnV2(err error) bool { _, ok := err.(*notOnV2Error); return ok }
+
+// GetImage is not available on GNS3 2.2.
+func (c *restCore) GetImage(context.Context, string) (*Image, error) {
+	return nil, &notOnV2Error{"reading one image"}
+}
+
+// DeleteImage is not available on GNS3 2.2.
+func (c *restCore) DeleteImage(context.Context, string) error {
+	return &notOnV2Error{"deleting an image"}
 }
 
 func imagesPath(computeID, emulator string) string {

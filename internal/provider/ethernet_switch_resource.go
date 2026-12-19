@@ -27,6 +27,9 @@ var (
 	switchEthertypes = []string{"0x8100", "0x88A8", "0x9100", "0x9200"}
 )
 
+// switchDefaultEthertype is the outer tag a switch port gets when none is set.
+const switchDefaultEthertype = "0x8100"
+
 type ethernetSwitchModel struct {
 	nodeCommon
 	Port []switchPortModel `tfsdk:"port"`
@@ -47,6 +50,7 @@ func NewEthernetSwitchResource() resource.Resource {
 
 var ethernetSwitchKind = typedNodeKind[ethernetSwitchModel]{
 	resourceName: "ethernet_switch",
+	v3:           true,
 	description: "An Ethernet switch node, the built-in GNS3 switch that joins VPCS, Dynamips, QEMU and cloud nodes " +
 		"on VLAN-aware ports. Use it to give each port a VLAN and a mode (access, dot1q, qinq) with attributes the " +
 		"provider checks at plan time.\n\n" +
@@ -58,7 +62,11 @@ var ethernetSwitchKind = typedNodeKind[ethernetSwitchModel]{
 		"A port's name and number cannot be set, because GNS3 2.2 resets them to those values every time the ports change " +
 		"(see `docs/api-drift.md`, \"Typed node resources\"); they are read-only attributes of the block. " +
 		"Adding, removing and changing `port` blocks is applied in place, and `ports` is re-read afterwards. " +
-		"Removing every `port` block stops managing the ports and leaves them as they are.",
+		"Removing every `port` block stops managing the ports and leaves them as they are.\n\n" +
+		"**GNS3 3.x.** Works as described. A 3.x server answers `ethertype` `0x8100` on every port after a create, a reopen of the project and some updates, " +
+		"access and dot1q ports included, and the server rejects an `ethertype` on a port that is not `qinq`. The provider reads `ethertype` back " +
+		"only for `qinq` ports, and as unset where it is `0x8100` and the configuration did not set it, so that default is not drift. " +
+		"(`docs/api-drift-v3.md`, \"Typed nodes\".)",
 	attributes: map[string]schema.Attribute{},
 	blocks: map[string]schema.Block{
 		"port": schema.ListNestedBlock{
@@ -144,10 +152,21 @@ var ethernetSwitchKind = typedNodeKind[ethernetSwitchModel]{
 			return
 		}
 		out := make([]switchPortModel, 0, len(ports))
-		for _, p := range ports {
+		for i, p := range ports {
 			eth := types.StringNull()
 			if p.Ethertype != nil && *p.Ethertype != "" {
 				eth = types.StringValue(*p.Ethertype)
+			}
+			// A 3.x server fills ethertype 0x8100 on every port, access and dot1q
+			// included, after a create, a reopen of the project and some updates
+			// (docs/api-drift-v3.md, "Typed nodes"); 2.2 leaves it unset. The
+			// attribute only means something on a qinq port, and there 0x8100 is the
+			// server's default: it is kept only when the configuration or state had
+			// it set (m.Port holds the plan or the state being refreshed).
+			if p.Type != "qinq" {
+				eth = types.StringNull()
+			} else if eth.ValueString() == switchDefaultEthertype && (i >= len(m.Port) || m.Port[i].Ethertype.IsNull()) {
+				eth = types.StringNull()
 			}
 			out = append(out, switchPortModel{
 				Name: types.StringValue(p.Name), PortNumber: types.Int64Value(p.PortNumber),

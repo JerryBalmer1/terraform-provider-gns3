@@ -1,0 +1,30 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "_notes": "A udp port in the 2.2 form (interface = \"udp:<lport>:<rhost>:<rport>\") is refused: 3.x wants lport, rhost and rport. The message holds the compute id and Python-style detail; do not compare it.",
+  "request": {
+    "method": "POST",
+    "path": "/v3/projects/f624f86e-75c1-4490-9e31-52950dfa2ab7/nodes",
+    "body": {
+      "name": "C1",
+      "node_type": "cloud",
+      "compute_id": "local",
+      "properties": {
+        "ports_mapping": [
+          {
+            "name": "p2",
+            "port_number": 0,
+            "type": "udp",
+            "interface": "udp:10000:127.0.0.1:10001"
+          }
+        ]
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "message": "HTTP error 422 received from compute '3440ca52b525 (controller)' for request POST /projects/f624f86e-75c1-4490-9e31-52950dfa2ab7/cloud/nodes: {\"detail\":[{\"type\":\"enum\",\"loc\":[\"body\",\"ports_mapping\",0,\"EthernetPort\",\"type\"],\"msg\":\"Input should be 'ethernet'\",\"input\":\"udp\",\"ctx\":{\"expected\":\"'ethernet'\"}},{\"type\":\"enum\",\"loc\":[\"body\",\"ports_mapping\",0,\"TAPPort\",\"type\"],\"msg\":\"Input should be 'tap'\",\"input\":\"udp\",\"ctx\":{\"expected\":\"'tap'\"}},{\"type\":\"missing\",\"loc\":[\"body\",\"ports_mapping\",0,\"UDPPort\",\"lport\"],\"msg\":\"Field required\",\"input\":{\"name\":\"p2\",\"port_number\":0,\"type\":\"udp\",\"interface\":\"udp:10000:127.0.0.1:10001\"}},{\"type\":\"missing\",\"loc\":[\"body\",\"ports_mapping\",0,\"UDPPort\",\"rhost\"],\"msg\":\"Field required\",\"input\":{\"name\":\"p2\",\"port_number\":0,\"type\":\"udp\",\"interface\":\"udp:10000:127.0.0.1:10001\"}},{\"type\":\"missing\",\"loc\":[\"body\",\"ports_mapping\",0,\"UDPPort\",\"rport\"],\"msg\":\"Field required\",\"input\":{\"name\":\"p2\",\"port_number\":0,\"type\":\"udp\",\"interface\":\"udp:10000:127.0.0.1:10001\"}}]}"
+    }
+  }
+}

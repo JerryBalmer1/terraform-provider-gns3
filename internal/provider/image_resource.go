@@ -70,23 +70,32 @@ func (r *imageResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "An emulator image (qemu disk or ISO, IOU binary, Dynamips IOS image) on a GNS3 compute. " +
 			"The provider reads the file from `source_url` or `source_path`, checks `md5sum` when it is set, and uploads it " +
-			"with `POST /v2/computes/{compute_id}/{emulator}/images/{filename}`. An image already on the compute with the " +
-			"same MD5 is adopted without an upload.\n\n" +
-			"**Destroy leaves the file on the compute.** GNS3 2.2 has no API to delete an image, so destroying this resource " +
-			"only removes it from Terraform state and warns. Delete the file on the compute's file system if you no longer need it.\n\n" +
+			"(GNS3 2.2: `POST /v2/computes/{compute_id}/{emulator}/images/{filename}`; GNS3 3.x: `POST /v3/images/upload/{filename}`). " +
+			"An image already on the server with the same MD5 is adopted without an upload.\n\n" +
+			"**Destroy on GNS3 2.2 leaves the file on the compute.** GNS3 2.2 has no API to delete an image, so destroying this resource " +
+			"only removes it from Terraform state and warns. Delete the file on the compute's file system if you no longer need it. " +
+			"**On GNS3 3.x destroy deletes the image** (`DELETE /v3/images/{path}`); while a template still uses the image the server " +
+			"refuses with HTTP 409 and the destroy fails, the error naming those templates.\n\n" +
+			"**GNS3 3.x.** The server has one image store, so `compute_id` and `emulator` are accepted and not sent: the server decides " +
+			"an image's type, and so its folder, from the file's content. If that type is not the one `emulator` names (`qemu`, `iou`, " +
+			"and `ios` for `dynamips`) the create fails with a message naming both, and the file just uploaded is deleted again. " +
+			"Changing `md5sum` on 3.x deletes the old file and uploads the new one, because the server refuses an upload over an " +
+			"existing name; if the upload then fails the old file is gone.\n\n" +
 			"Docker images are not covered: GNS3 pulls them itself when a Docker node is created.",
 		Attributes: map[string]schema.Attribute{
 			"compute_id": schema.StringAttribute{
 				Optional: true, Computed: true, Default: stringdefault.StaticString(defaultComputeID),
 				MarkdownDescription: "Compute to upload to, for example `local` or `vm`. Default `local`. Changing it replaces the resource " +
-					"(the copy on the old compute stays there).",
+					"(the copy on the old compute stays there). A GNS3 3.x server ignores it: its image store belongs to the controller.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"emulator": schema.StringAttribute{
 				Required: true,
 				MarkdownDescription: "Emulator whose images folder receives the file: one of `" + joinTicks(imageEmulators) + "`. " +
 					"`iou` exists only on Linux computes such as the GNS3 VM. The `dynamips` and `iou` lists show only ELF " +
-					"executables, so other files upload but are never found. Changing it replaces the resource.",
+					"executables, so other files upload but are never found. Changing it replaces the resource. " +
+					"A GNS3 3.x server ignores it when storing the file, but the create fails if the type the server detects in the file " +
+					"is not this emulator's (`qemu`, `iou`, or `ios` for `dynamips`).",
 				Validators:    []validator.String{stringvalidator.OneOf(imageEmulators...)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
@@ -121,9 +130,10 @@ func (r *imageResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"path": schema.StringAttribute{
-				Computed:            true,
-				MarkdownDescription: "Path the compute reports, relative to the emulator's images folder (`QEMU`, `IOU` or `IOS`); the file name itself.",
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Computed: true,
+				MarkdownDescription: "Path the compute reports, relative to the emulator's images folder (`QEMU`, `IOU` or `IOS`); the file name itself. " +
+					"A GNS3 3.x server reports the absolute path on the server instead, for example `/root/GNS3/images/QEMU/vyos.iso`.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"filesize": schema.Int64Attribute{
 				Computed:            true,
@@ -330,6 +340,13 @@ func (r *imageResource) Create(ctx context.Context, req resource.CreateRequest, 
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if isV3(ctx, r.client, &resp.Diagnostics) {
+		r.createV3(ctx, plan, resp)
+		return
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	computeID, emulator, filename := plan.ComputeID.ValueString(), plan.Emulator.ValueString(), plan.Filename.ValueString()
 	want := knownString(plan.MD5Sum)
 
@@ -358,6 +375,13 @@ func (r *imageResource) Create(ctx context.Context, req resource.CreateRequest, 
 func (r *imageResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	var state imageResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if isV3(ctx, r.client, &resp.Diagnostics) {
+		r.readV3(ctx, state, resp)
+		return
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -394,6 +418,13 @@ func (r *imageResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	}
 	// md5sum changed (in the configuration, or on the compute since the last
 	// refresh): upload the source over the file this resource owns.
+	if isV3(ctx, r.client, &resp.Diagnostics) {
+		r.updateV3(ctx, plan, state, *want, resp)
+		return
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	src, err := stageImage(ctx, plan)
 	if err != nil {
 		resp.Diagnostics.AddError("Error uploading GNS3 image", err.Error())
@@ -421,12 +452,19 @@ func (r *imageResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	setImageIdentity(ctx, resp.Identity, plan, &resp.Diagnostics)
 }
 
-// Delete only forgets the image: GNS3 2.2 has no endpoint that deletes one
-// (DELETE /v2/computes/{compute_id}/{emulator}/images/{filename} answers 405
-// on 2.2.61, docs/api-drift.md).
+// Delete only forgets the image on GNS3 2.2, which has no endpoint that deletes
+// one (DELETE /v2/computes/{compute_id}/{emulator}/images/{filename} answers 405
+// on 2.2.61, docs/api-drift.md). On 3.x it deletes the image (deleteV3).
 func (r *imageResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state imageResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if isV3(ctx, r.client, &resp.Diagnostics) {
+		r.deleteV3(ctx, state, resp)
+		return
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}

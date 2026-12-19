@@ -39,7 +39,10 @@ var natKind = typedNodeKind[natModel]{
 		"(`TestAccNatResource` and the `typed-nat` scenario passed). That proves the provider's API calls, **not that traffic is NATed**: nothing was started " +
 		"with a real client behind the link, and what the interface does on the host was not checked. " +
 		"Whether `console_type` can be changed on a NAT node, and the VMware `vmnet8` and Linux `virbr0` cases, have not been seen; " +
-		"see `docs/api-drift.md`, \"Typed node resources\".",
+		"see `docs/api-drift.md`, \"Typed node resources\".\n\n" +
+		"**Not supported on GNS3 3.x.** A 3.x server's NAT node was never created in the test container (it has no `virbr0` interface: HTTP 409), " +
+		"so what it accepts and returns is unknown and this resource fails there with an error that says so. Use `gns3_node` with `node_type = \"nat\"`. " +
+		"(`docs/api-drift-v3.md`, \"Typed nodes\".)",
 	attributes: map[string]schema.Attribute{},
 	common:     func(m *natModel) *nodeCommon { return &m.nodeCommon },
 	createProps: func(*natModel, *diag.Diagnostics) map[string]json.RawMessage {

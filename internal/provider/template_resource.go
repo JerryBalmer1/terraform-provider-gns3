@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
@@ -269,6 +271,15 @@ func (r *templateResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	if err != nil {
+		var ae *gns3.APIError
+		if errors.As(err, &ae) && ae.StatusCode == http.StatusInternalServerError {
+			resp.Diagnostics.AddError("GNS3 could not read the template",
+				fmt.Sprintf("Template %q (%s) could not be read: the server answered HTTP 500. It may have been changed outside Terraform. "+
+					"For example, a GNS3 3.x server cannot read a template whose compute_id was set to a compute it does not know (docs/api-drift-v3.md, \"Templates\"). "+
+					"Look at the template in the GNS3 GUI or with GET /templates/%s, repair or delete it there, or forget it here with `terraform state rm`.\n\n%s",
+					state.Name.ValueString(), state.TemplateID.ValueString(), state.TemplateID.ValueString(), err.Error()))
+			return
+		}
 		resp.Diagnostics.AddError("Error reading GNS3 template", err.Error())
 		return
 	}

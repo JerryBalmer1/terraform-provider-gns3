@@ -1,0 +1,26 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "PUT",
+    "path": "/v3/projects/f624f86e-75c1-4490-9e31-52950dfa2ab7/nodes/b843f696-764b-4fdd-8e27-faa79c4c896c",
+    "body": {
+      "properties": {
+        "ports_mapping": [
+          {
+            "name": "Ethernet0",
+            "port_number": 0,
+            "type": "access",
+            "vlan": 0
+          }
+        ]
+      }
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "message": "HTTP error 422 received from compute '3440ca52b525 (controller)' for request PUT /projects/f624f86e-75c1-4490-9e31-52950dfa2ab7/ethernet_switch/nodes/b843f696-764b-4fdd-8e27-faa79c4c896c: {\"detail\":[{\"type\":\"greater_than_equal\",\"loc\":[\"body\",\"ports_mapping\",0,\"vlan\"],\"msg\":\"Input should be greater than or equal to 1\",\"input\":0,\"ctx\":{\"ge\":1}}]}"
+    }
+  }
+}

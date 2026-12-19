@@ -3,8 +3,13 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
@@ -320,4 +325,49 @@ func (e testEnv) builtinVPCSTemplateID() string {
 		}
 	}
 	return builtinVPCSTemplateID
+}
+
+// A 500 on a template read (a 3.x server answers one for a template whose
+// compute_id was set to a compute it does not know, docs/api-drift-v3.md) is
+// reported with the template's name and the hint that it may have been changed
+// outside Terraform, not as a bare server error. The fake is wrapped in a proxy
+// that starts answering 500 to GET /v2/templates/{id} once the template exists.
+func TestTemplateResourceRead500NamesTheTemplate(t *testing.T) {
+	env := unitEnv(t)
+	target, _ := url.Parse(env.fake.srv.URL)
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	var broken atomic.Bool
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if broken.Load() && r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v2/templates/") {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"message":"Database error detected, please check logs to find details"}`))
+			return
+		}
+		proxy.ServeHTTP(w, r)
+	}))
+	t.Cleanup(front.Close)
+	fu, _ := url.Parse(front.URL)
+	provider := fmt.Sprintf("provider \"gns3\" {\n  host = %q\n  port = %s\n}\n", fu.Hostname(), fu.Port())
+	cfg := provider + templateQemuConfig("tf-unit-500", "vpcs", "")
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: protoV6Factories,
+		Steps: []resource.TestStep{
+			{Config: cfg},
+			{
+				PreConfig: func() { broken.Store(true) },
+				Config:    cfg,
+				// Terraform wraps long error lines, so the pattern allows any white space.
+				ExpectError: regexp.MustCompile(`(?s)Template\s+"tf-unit-500"\s+\([0-9a-f-]+\)\s+could\s+not\s+be\s+read.*changed\s+outside\s+Terraform.*Database\s+error\s+detected`),
+			},
+			{
+				// The state is kept: nothing was removed, so once the server answers again
+				// the plan is empty.
+				PreConfig:          func() { broken.Store(false) },
+				Config:             cfg,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+		},
+	})
 }

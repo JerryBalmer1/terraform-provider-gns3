@@ -36,10 +36,32 @@ func (e testEnv) checkNodeProp(addr, key string, want any) resource.TestCheckFun
 		}
 		buf, _ := json.Marshal(want)
 		_ = json.Unmarshal(buf, &exp)
+		if key == "ports_mapping" {
+			dropDefaultEthertype(got, exp)
+		}
 		if !reflect.DeepEqual(got, exp) {
 			return fmt.Errorf("%s: server property %s = %s, want %s", addr, key, n.Properties[key], buf)
 		}
 		return nil
+	}
+}
+
+// dropDefaultEthertype removes the ethertype 0x8100 a GNS3 3.x server fills on
+// a switch port from got when the expected port has none: the server shows it
+// on every port after a create or a reopen (docs/api-drift-v3.md, "Typed nodes")
+// and 2.2 never does.
+func dropDefaultEthertype(got, exp any) {
+	g, _ := got.([]any)
+	e, _ := exp.([]any)
+	for i := range g {
+		gm, _ := g[i].(map[string]any)
+		var em map[string]any
+		if i < len(e) {
+			em, _ = e[i].(map[string]any)
+		}
+		if gm != nil && gm["ethertype"] == "0x8100" && (em == nil || em["ethertype"] == nil) {
+			delete(gm, "ethertype")
+		}
 	}
 }
 

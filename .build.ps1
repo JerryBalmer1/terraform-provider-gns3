@@ -1335,10 +1335,12 @@ task TestAccV3 {
         throw "No GNS3 3.x server answers on http://127.0.0.1:$port/v3/version. Run: Invoke-Build Gns3V3Start"
     }
     # What is ported: projects, templates, nodes (templates and node_type), links and capture, drawings,
-    # snapshots, the node actions, the closed-project opener and the version data source. The examples run
-    # for the three resources that are ported. Typed nodes, images and computes are not ported.
+    # snapshots, the node actions, the closed-project opener, the version data source, images (the resource
+    # and the data source) and the typed nodes gns3_ethernet_switch and gns3_cloud. The examples run for the
+    # three resources that are ported. gns3_nat and gns3_qemu (the test container cannot create either) and
+    # computes are not ported; V3NotPorted proves they say so.
     $patterns = if ($Run) { @($Run) } else {
-        @('^TestAcc(ProjectResource|ProjectDataSource|ProjectList|TemplateResource|TemplateDataSource|TemplateList|NodeResource|NodeList|NodeStartupConfig$|LinkResource|LinkCapture|CaptureAction|Drawing(Resource|Identity|Validation|ClosedProject)|Snapshot(Action|DeleteAction|RestoreDeleteConflict)|CaptureNeedsRunningDevice|StartNodesAction|StopNodesAction|SuspendNodesAction|ReloadStopNodesAction|ClosedProject(AutoStart|DestroyAutoStart|FlagOff|ManyNodes|Opener|Refresh)|VersionDataSource|V3NotPorted)',
+        @('^TestAcc(ProjectResource|ProjectDataSource|ProjectList|TemplateResource|TemplateDataSource|TemplateList|NodeResource|NodeList|NodeStartupConfig$|LinkResource|LinkCapture|CaptureAction|Drawing(Resource|Identity|Validation|ClosedProject)|Snapshot(Action|DeleteAction|RestoreDeleteConflict)|CaptureNeedsRunningDevice|StartNodesAction|StopNodesAction|SuspendNodesAction|ReloadStopNodesAction|ClosedProject(AutoStart|DestroyAutoStart|FlagOff|ManyNodes|Opener|Refresh)|VersionDataSource|V3NotPorted|EthernetSwitch(Resource|Ports|DefaultPorts)|CloudResource|Image(Resource|ResourceSourceURL|DataSource)$)',
             '^TestAccExamples$/^gns3_(link|node|project)$')
     }
     $log = Join-Path $PSScriptRoot "acc-v3-run-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"

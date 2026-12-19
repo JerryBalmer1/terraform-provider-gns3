@@ -12,7 +12,9 @@ import (
 
 // TestAccV3NotPorted proves what docs/index.md and the README say: against a
 // GNS3 3.x server (3.0.6 in the tests), every type this release has not ported
-// fails with the "not supported on GNS3 3.x" error, and does not half-work.
+// (gns3_nat and gns3_qemu, which the test server cannot create, and gns3_compute,
+// which the server cannot read) fails with the "not supported on GNS3 3.x" error,
+// and does not half-work.
 // Terraform wraps long error lines, so the pattern allows any white space.
 //
 // It needs a 3.x server (Invoke-Build Gns3V3Start, then TestAccV3) and skips on
@@ -28,25 +30,13 @@ resource "gns3_project" "lab" {
   name = "` + project + `"
 }
 `
-	img := writeTempImage(t, "terraform-provider-gns3 not-ported image")
 	notPorted := regexp.MustCompile(`(?is)not\s+supported\s+on\s+GNS3\s+3\.x`)
 
 	cases := []struct{ name, config string }{
-		{"gns3_ethernet_switch", `
-resource "gns3_ethernet_switch" "t" {
-  project_id = gns3_project.lab.project_id
-  name       = "SW1"
-  port { vlan = 10 }
-}`},
 		{"gns3_nat", `
 resource "gns3_nat" "t" {
   project_id = gns3_project.lab.project_id
   name       = "NAT1"
-}`},
-		{"gns3_cloud", `
-resource "gns3_cloud" "t" {
-  project_id = gns3_project.lab.project_id
-  name       = "Cloud1"
 }`},
 		{"gns3_qemu", `
 resource "gns3_qemu" "t" {
@@ -54,17 +44,6 @@ resource "gns3_qemu" "t" {
   name       = "VM1"
   platform   = "x86_64"
   ram        = 256
-}`},
-		{"gns3_image", `
-resource "gns3_image" "t" {
-  emulator    = "qemu"
-  filename    = "tf-acc-v3-unported.img"
-  source_path = "` + img + `"
-}`},
-		{"data.gns3_image", `
-data "gns3_image" "t" {
-  emulator = "qemu"
-  filename = "tf-acc-v3-unported.img"
 }`},
 		{"data.gns3_compute", `
 data "gns3_compute" "t" {

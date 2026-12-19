@@ -17,6 +17,10 @@ func imageDataSourceTestCase(t *testing.T, env testEnv) resource.TestCase {
 	name := acctest.RandomWithPrefix("tf-acc-image-ds") + ".img"
 	content := "terraform-provider-gns3 data source test " + name
 	src := writeTempImage(t, content)
+	pathCheck := resource.TestCheckResourceAttr("data.gns3_image.test", "path", name)
+	if env.isV3(t) {
+		pathCheck = resource.TestMatchResourceAttr("data.gns3_image.test", "path", regexp.MustCompile(`^/.+/QEMU/`+regexp.QuoteMeta(name)+`$`))
+	}
 	return resource.TestCase{
 		ProtoV6ProviderFactories: protoV6Factories,
 		Steps: []resource.TestStep{
@@ -35,7 +39,7 @@ data "gns3_image" "test" {
 `, name, src),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("data.gns3_image.test", "compute_id", "local"),
-					resource.TestCheckResourceAttr("data.gns3_image.test", "path", name),
+					pathCheck,
 					resource.TestCheckResourceAttr("data.gns3_image.test", "md5sum", md5Hex(content)),
 					resource.TestCheckResourceAttr("data.gns3_image.test", "filesize", fmt.Sprint(len(content))),
 					resource.TestCheckResourceAttrPair("data.gns3_image.test", "md5sum", "gns3_image.test", "md5sum"),
@@ -49,7 +53,7 @@ data "gns3_image" "missing" {
   filename   = "no-such-image-tfacc.qcow2"
 }
 `,
-				ExpectError: regexp.MustCompile(`(?s)GNS3 image not found.*Compute "local" lists no qemu image named\s+"no-such-image-tfacc.qcow2"`),
+				ExpectError: regexp.MustCompile(`(?s)GNS3 image not found.*(Compute "local" lists no qemu image named\s+"no-such-image-tfacc.qcow2"|The GNS3 3.x server has no image named\s+"no-such-image-tfacc.qcow2")`),
 			},
 		},
 	}

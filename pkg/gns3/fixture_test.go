@@ -80,8 +80,12 @@ func replayServer(t *testing.T, names ...string) (*httptest.Server, Config) {
 		}
 		f, name := fixtures[next], names[next]
 		next++
-		if r.Method != f.Request.Method || r.URL.Path != f.Request.Path {
-			t.Errorf("fixture %s: got %s %s, want %s %s", name, r.Method, r.URL.Path, f.Request.Method, f.Request.Path)
+		got := r.URL.Path
+		if strings.Contains(f.Request.Path, "?") {
+			got = r.URL.RequestURI() // the fixture's request includes its query string
+		}
+		if r.Method != f.Request.Method || got != f.Request.Path {
+			t.Errorf("fixture %s: got %s %s, want %s %s", name, r.Method, got, f.Request.Method, f.Request.Path)
 		}
 		body, _ := io.ReadAll(r.Body)
 		if want := f.Request.Body; len(want) > 0 && string(want) != "null" {

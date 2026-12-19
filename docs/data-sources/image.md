@@ -3,12 +3,12 @@
 page_title: "gns3_image Data Source - gns3"
 subcategory: ""
 description: |-
-  Looks up an emulator image already on a compute, by exact file name, through GET /v2/computes/{compute_id}/{emulator}/images. Fails when the compute does not list the file. Read-only: it never uploads or changes anything. Docker images are not covered; GNS3 pulls those itself.
+  Looks up an emulator image already on a compute, by exact file name, through GET /v2/computes/{compute_id}/{emulator}/images. Fails when the compute does not list the file. Read-only: it never uploads or changes anything. On GNS3 3.x it reads GET /v3/images/{filename} instead. Docker images are not covered; GNS3 pulls those itself.
 ---
 
 # gns3_image (Data Source)
 
-Looks up an emulator image already on a compute, by exact file name, through `GET /v2/computes/{compute_id}/{emulator}/images`. Fails when the compute does not list the file. Read-only: it never uploads or changes anything. Docker images are not covered; GNS3 pulls those itself.
+Looks up an emulator image already on a compute, by exact file name, through `GET /v2/computes/{compute_id}/{emulator}/images`. Fails when the compute does not list the file. Read-only: it never uploads or changes anything. On GNS3 3.x it reads `GET /v3/images/{filename}` instead. Docker images are not covered; GNS3 pulls those itself.
 
 ## Example Usage
 
@@ -30,15 +30,15 @@ output "vyos_image_md5" {
 
 ### Required
 
-- `emulator` (String) Emulator whose images folder to search: one of `qemu`, `iou`, `dynamips`. `iou` exists only on Linux computes such as the GNS3 VM.
+- `emulator` (String) Emulator whose images folder to search: one of `qemu`, `iou`, `dynamips`. `iou` exists only on Linux computes such as the GNS3 VM. A GNS3 3.x server ignores it when it looks the file up, but the read fails if the type the server detected in the file is not this emulator's (`qemu`, `iou`, or `ios` for `dynamips`).
 - `filename` (String) Exact file name, for example `vyos-rolling.iso`. A file in a subfolder or in another images folder is found by its base name; `path` says where it is.
 
 ### Optional
 
-- `compute_id` (String) Compute to look on, for example `local` or `vm`. Default `local`.
+- `compute_id` (String) Compute to look on, for example `local` or `vm`. Default `local`. A GNS3 3.x server ignores it: its image store belongs to the controller.
 
 ### Read-Only
 
 - `filesize` (Number) File size in bytes.
 - `md5sum` (String) MD5 checksum the compute reports, lower-case hex.
-- `path` (String) Path the compute reports: relative to the emulator's images folder (`QEMU`, `IOU` or `IOS`) when the file is inside it, absolute otherwise.
+- `path` (String) Path the compute reports: relative to the emulator's images folder (`QEMU`, `IOU` or `IOS`) when the file is inside it, absolute otherwise. A GNS3 3.x server always reports the absolute path on the server.

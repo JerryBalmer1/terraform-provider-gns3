@@ -1,0 +1,107 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "_notes": "A PUT with no properties.",
+  "request": {
+    "method": "PUT",
+    "path": "/v3/projects/f624f86e-75c1-4490-9e31-52950dfa2ab7/nodes/b843f696-764b-4fdd-8e27-faa79c4c896c",
+    "body": {
+      "x": 50,
+      "y": 60
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "compute_id": "local",
+      "name": "SW1",
+      "node_type": "ethernet_switch",
+      "node_id": "b843f696-764b-4fdd-8e27-faa79c4c896c",
+      "console": 5005,
+      "console_type": "none",
+      "console_auto_start": false,
+      "aux": null,
+      "aux_type": null,
+      "properties": {
+        "ports_mapping": [
+          {
+            "name": "Ethernet0",
+            "port_number": 0,
+            "type": "access",
+            "vlan": 11
+          },
+          {
+            "name": "Ethernet1",
+            "port_number": 1,
+            "type": "qinq",
+            "vlan": 21
+          },
+          {
+            "name": "Ethernet2",
+            "port_number": 2,
+            "type": "dot1q",
+            "vlan": 31
+          }
+        ],
+        "compute_id": "local",
+        "usage": ""
+      },
+      "label": {
+        "text": "SW1",
+        "style": null,
+        "x": null,
+        "y": -40,
+        "rotation": 0
+      },
+      "symbol": ":/symbols/computer.svg",
+      "x": 50,
+      "y": 60,
+      "z": 1,
+      "locked": false,
+      "port_name_format": "Ethernet{0}",
+      "port_segment_size": 0,
+      "first_port_name": null,
+      "custom_adapters": [],
+      "template_id": null,
+      "project_id": "f624f86e-75c1-4490-9e31-52950dfa2ab7",
+      "node_directory": null,
+      "status": "started",
+      "command_line": null,
+      "width": 65,
+      "height": 59,
+      "ports": [
+        {
+          "name": "Ethernet0",
+          "short_name": "e0",
+          "adapter_number": 0,
+          "port_number": 0,
+          "link_type": "ethernet",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          }
+        },
+        {
+          "name": "Ethernet1",
+          "short_name": "e1",
+          "adapter_number": 0,
+          "port_number": 1,
+          "link_type": "ethernet",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          }
+        },
+        {
+          "name": "Ethernet2",
+          "short_name": "e2",
+          "adapter_number": 0,
+          "port_number": 2,
+          "link_type": "ethernet",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          }
+        }
+      ],
+      "console_host": "0.0.0.0"
+    }
+  }
+}

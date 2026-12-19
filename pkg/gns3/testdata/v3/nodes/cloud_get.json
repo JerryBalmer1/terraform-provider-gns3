@@ -1,0 +1,126 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "GET",
+    "path": "/v3/projects/f624f86e-75c1-4490-9e31-52950dfa2ab7/nodes/353207e9-eacb-4773-9156-1738e324f6b4"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "compute_id": "local",
+      "name": "C2",
+      "node_type": "cloud",
+      "node_id": "353207e9-eacb-4773-9156-1738e324f6b4",
+      "console": null,
+      "console_type": null,
+      "console_auto_start": false,
+      "aux": null,
+      "aux_type": null,
+      "properties": {
+        "remote_console_type": "telnet",
+        "remote_console_host": "10.0.0.1",
+        "remote_console_port": 2323,
+        "remote_console_http_path": "/x",
+        "ports_mapping": [
+          {
+            "interface": "nosuchif0",
+            "name": "p0",
+            "port_number": 0,
+            "type": "ethernet"
+          },
+          {
+            "interface": "tap9",
+            "name": "p1",
+            "port_number": 1,
+            "type": "tap"
+          },
+          {
+            "lport": 10000,
+            "name": "p2",
+            "port_number": 2,
+            "rhost": "127.0.0.1",
+            "rport": 10001,
+            "type": "udp"
+          }
+        ],
+        "compute_id": "local",
+        "usage": "",
+        "interfaces": [
+          {
+            "name": "eth0",
+            "special": false,
+            "type": "ethernet"
+          },
+          {
+            "name": "lo",
+            "special": true,
+            "type": "ethernet"
+          }
+        ]
+      },
+      "label": {
+        "text": "C2",
+        "style": null,
+        "x": null,
+        "y": -40,
+        "rotation": 0
+      },
+      "symbol": ":/symbols/computer.svg",
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "locked": false,
+      "port_name_format": "Ethernet{0}",
+      "port_segment_size": 0,
+      "first_port_name": null,
+      "custom_adapters": [],
+      "template_id": null,
+      "project_id": "f624f86e-75c1-4490-9e31-52950dfa2ab7",
+      "node_directory": "/root/GNS3/projects/f624f86e-75c1-4490-9e31-52950dfa2ab7/project-files/builtin/353207e9-eacb-4773-9156-1738e324f6b4",
+      "status": "started",
+      "command_line": null,
+      "width": 65,
+      "height": 59,
+      "ports": [
+        {
+          "name": "p0",
+          "short_name": "p0",
+          "adapter_number": 0,
+          "adapter_type": null,
+          "port_number": 0,
+          "link_type": "ethernet",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "mac_address": null
+        },
+        {
+          "name": "p1",
+          "short_name": "p1",
+          "adapter_number": 0,
+          "adapter_type": null,
+          "port_number": 1,
+          "link_type": "ethernet",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "mac_address": null
+        },
+        {
+          "name": "p2",
+          "short_name": "p2",
+          "adapter_number": 0,
+          "adapter_type": null,
+          "port_number": 2,
+          "link_type": "ethernet",
+          "data_link_types": {
+            "Ethernet": "DLT_EN10MB"
+          },
+          "mac_address": null
+        }
+      ],
+      "console_host": "0.0.0.0"
+    }
+  }
+}

@@ -3,16 +3,19 @@
 page_title: "gns3_image Resource - gns3"
 subcategory: ""
 description: |-
-  An emulator image (qemu disk or ISO, IOU binary, Dynamips IOS image) on a GNS3 compute. The provider reads the file from source_url or source_path, checks md5sum when it is set, and uploads it with POST /v2/computes/{compute_id}/{emulator}/images/{filename}. An image already on the compute with the same MD5 is adopted without an upload.
-  Destroy leaves the file on the compute. GNS3 2.2 has no API to delete an image, so destroying this resource only removes it from Terraform state and warns. Delete the file on the compute's file system if you no longer need it.
+  An emulator image (qemu disk or ISO, IOU binary, Dynamips IOS image) on a GNS3 compute. The provider reads the file from source_url or source_path, checks md5sum when it is set, and uploads it (GNS3 2.2: POST /v2/computes/{compute_id}/{emulator}/images/{filename}; GNS3 3.x: POST /v3/images/upload/{filename}). An image already on the server with the same MD5 is adopted without an upload.
+  Destroy on GNS3 2.2 leaves the file on the compute. GNS3 2.2 has no API to delete an image, so destroying this resource only removes it from Terraform state and warns. Delete the file on the compute's file system if you no longer need it. On GNS3 3.x destroy deletes the image (DELETE /v3/images/{path}); while a template still uses the image the server refuses with HTTP 409 and the destroy fails, the error naming those templates.
+  GNS3 3.x. The server has one image store, so compute_id and emulator are accepted and not sent: the server decides an image's type, and so its folder, from the file's content. If that type is not the one emulator names (qemu, iou, and ios for dynamips) the create fails with a message naming both, and the file just uploaded is deleted again. Changing md5sum on 3.x deletes the old file and uploads the new one, because the server refuses an upload over an existing name; if the upload then fails the old file is gone.
   Docker images are not covered: GNS3 pulls them itself when a Docker node is created.
 ---
 
 # gns3_image (Resource)
 
-An emulator image (qemu disk or ISO, IOU binary, Dynamips IOS image) on a GNS3 compute. The provider reads the file from `source_url` or `source_path`, checks `md5sum` when it is set, and uploads it with `POST /v2/computes/{compute_id}/{emulator}/images/{filename}`. An image already on the compute with the same MD5 is adopted without an upload.
+An emulator image (qemu disk or ISO, IOU binary, Dynamips IOS image) on a GNS3 compute. The provider reads the file from `source_url` or `source_path`, checks `md5sum` when it is set, and uploads it (GNS3 2.2: `POST /v2/computes/{compute_id}/{emulator}/images/{filename}`; GNS3 3.x: `POST /v3/images/upload/{filename}`). An image already on the server with the same MD5 is adopted without an upload.
 
-**Destroy leaves the file on the compute.** GNS3 2.2 has no API to delete an image, so destroying this resource only removes it from Terraform state and warns. Delete the file on the compute's file system if you no longer need it.
+**Destroy on GNS3 2.2 leaves the file on the compute.** GNS3 2.2 has no API to delete an image, so destroying this resource only removes it from Terraform state and warns. Delete the file on the compute's file system if you no longer need it. **On GNS3 3.x destroy deletes the image** (`DELETE /v3/images/{path}`); while a template still uses the image the server refuses with HTTP 409 and the destroy fails, the error naming those templates.
+
+**GNS3 3.x.** The server has one image store, so `compute_id` and `emulator` are accepted and not sent: the server decides an image's type, and so its folder, from the file's content. If that type is not the one `emulator` names (`qemu`, `iou`, and `ios` for `dynamips`) the create fails with a message naming both, and the file just uploaded is deleted again. Changing `md5sum` on 3.x deletes the old file and uploads the new one, because the server refuses an upload over an existing name; if the upload then fails the old file is gone.
 
 Docker images are not covered: GNS3 pulls them itself when a Docker node is created.
 
@@ -53,12 +56,12 @@ resource "gns3_image" "chr" {
 
 ### Required
 
-- `emulator` (String) Emulator whose images folder receives the file: one of `qemu`, `iou`, `dynamips`. `iou` exists only on Linux computes such as the GNS3 VM. The `dynamips` and `iou` lists show only ELF executables, so other files upload but are never found. Changing it replaces the resource.
+- `emulator` (String) Emulator whose images folder receives the file: one of `qemu`, `iou`, `dynamips`. `iou` exists only on Linux computes such as the GNS3 VM. The `dynamips` and `iou` lists show only ELF executables, so other files upload but are never found. Changing it replaces the resource. A GNS3 3.x server ignores it when storing the file, but the create fails if the type the server detects in the file is not this emulator's (`qemu`, `iou`, or `ios` for `dynamips`).
 - `filename` (String) File name on the compute, at the top of the emulator's images folder (no `/` or `\`). This is the name templates refer to. Changing it replaces the resource (the old file stays).
 
 ### Optional
 
-- `compute_id` (String) Compute to upload to, for example `local` or `vm`. Default `local`. Changing it replaces the resource (the copy on the old compute stays there).
+- `compute_id` (String) Compute to upload to, for example `local` or `vm`. Default `local`. Changing it replaces the resource (the copy on the old compute stays there). A GNS3 3.x server ignores it: its image store belongs to the controller.
 - `md5sum` (String) Expected MD5 of the image, lower-case hex. When set, the source is checked against it after the download and before the upload, and the apply fails on a mismatch. Changing it uploads the source again, overwriting the file; so does a refresh that finds a different MD5 on the compute. When unset, it is the MD5 the compute reports and the file's content is not managed after the first upload.
 - `source_path` (String) Local path, on the machine running Terraform, of the image to upload. Exactly one of `source_url` and `source_path` must be set. Changing it alone does nothing; change `md5sum` too to upload the new file.
 - `source_url` (String) `http` or `https` URL to download the image from, to a temporary file that is removed afterwards. Exactly one of `source_url` and `source_path` must be set. Changing it alone does nothing; change `md5sum` too to upload the new file.
@@ -66,7 +69,7 @@ resource "gns3_image" "chr" {
 ### Read-Only
 
 - `filesize` (Number) File size in bytes, as the compute reports it.
-- `path` (String) Path the compute reports, relative to the emulator's images folder (`QEMU`, `IOU` or `IOS`); the file name itself.
+- `path` (String) Path the compute reports, relative to the emulator's images folder (`QEMU`, `IOU` or `IOS`); the file name itself. A GNS3 3.x server reports the absolute path on the server instead, for example `/root/GNS3/images/QEMU/vyos.iso`.
 
 ## Import
 

@@ -6,6 +6,7 @@ description: |-
   An Ethernet switch node, the built-in GNS3 switch that joins VPCS, Dynamips, QEMU and cloud nodes on VLAN-aware ports. Use it to give each port a VLAN and a mode (access, dot1q, qinq) with attributes the provider checks at plan time.
   gns3_node is the catch-all for everything else: any node type, and any setting this resource does not model. A property that is not an attribute here cannot be reached from this resource; use gns3_node with node_type = "ethernet_switch" for it.
   Without port blocks the server creates eight access ports, Ethernet0 to Ethernet7, all in VLAN 1, and the provider leaves them alone (they are not drift). With port blocks, those blocks are the switch's whole port list: a port you leave out does not exist. Ports are addressed by position: the Nth port block (counting from 0) is port number N, named EthernetN. A port's name and number cannot be set, because GNS3 2.2 resets them to those values every time the ports change (see docs/api-drift.md, "Typed node resources"); they are read-only attributes of the block. Adding, removing and changing port blocks is applied in place, and ports is re-read afterwards. Removing every port block stops managing the ports and leaves them as they are.
+  GNS3 3.x. Works as described. A 3.x server answers ethertype 0x8100 on every port after a create, a reopen of the project and some updates, access and dot1q ports included, and the server rejects an ethertype on a port that is not qinq. The provider reads ethertype back only for qinq ports, and as unset where it is 0x8100 and the configuration did not set it, so that default is not drift. (docs/api-drift-v3.md, "Typed nodes".)
 ---
 
 # gns3_ethernet_switch (Resource)
@@ -15,6 +16,8 @@ An Ethernet switch node, the built-in GNS3 switch that joins VPCS, Dynamips, QEM
 `gns3_node` is the catch-all for everything else: any node type, and any setting this resource does not model. A property that is not an attribute here cannot be reached from this resource; use `gns3_node` with `node_type = "ethernet_switch"` for it.
 
 Without `port` blocks the server creates eight access ports, `Ethernet0` to `Ethernet7`, all in VLAN 1, and the provider leaves them alone (they are not drift). With `port` blocks, those blocks are the switch's whole port list: a port you leave out does not exist. Ports are addressed by position: the Nth `port` block (counting from 0) is port number N, named `EthernetN`. A port's name and number cannot be set, because GNS3 2.2 resets them to those values every time the ports change (see `docs/api-drift.md`, "Typed node resources"); they are read-only attributes of the block. Adding, removing and changing `port` blocks is applied in place, and `ports` is re-read afterwards. Removing every `port` block stops managing the ports and leaves them as they are.
+
+**GNS3 3.x.** Works as described. A 3.x server answers `ethertype` `0x8100` on every port after a create, a reopen of the project and some updates, access and dot1q ports included, and the server rejects an `ethertype` on a port that is not `qinq`. The provider reads `ethertype` back only for `qinq` ports, and as unset where it is `0x8100` and the configuration did not set it, so that default is not drift. (`docs/api-drift-v3.md`, "Typed nodes".)
 
 ## Example Usage
 

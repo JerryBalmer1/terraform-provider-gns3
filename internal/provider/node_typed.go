@@ -46,6 +46,15 @@ type typedNodeKind[M any] struct {
 	// modifyPlan marks computed attributes unknown when an in-place change
 	// can alter them. It reports whether ports, and console, can change.
 	modifyPlan func(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, plan, state *M) (ports, console bool)
+
+	// v3 says the type is ported to GNS3 3.x: it was probed, and the acceptance
+	// tests ran it, against a 3.0.6 server (docs/api-drift-v3.md, "Typed nodes").
+	// A type with v3 false is refused on a 3.x server with the not-ported error.
+	v3 bool
+	// toV3 rewrites the properties createProps or updateProps built for 2.2 into
+	// what a 3.x server takes, or reports an error for a configuration 3.x
+	// cannot represent. nil when the two are the same.
+	toV3 func(props map[string]json.RawMessage, diags *diag.Diagnostics)
 }
 
 type typedNodeResource[M any] struct {
@@ -124,18 +133,30 @@ func (r *typedNodeResource[M]) ModifyPlan(ctx context.Context, req resource.Modi
 	markPortsConsoleUnknown(ctx, resp, ports, console || !pc.ConsoleType.Equal(sc.ConsoleType))
 }
 
-// requireV2 stops a typed node resource on a GNS3 3.x server. The shared node
-// calls would reach the server (3.0.6 accepts the create), but the typed
-// resources model 2.2 behaviour (docs/api-v3-map.md, "Typed node ports"), so
-// they are refused with the same error as the other types that are not ported.
-// GetVersion makes the client detect the server's generation first.
-func (r *typedNodeResource[M]) requireV2(ctx context.Context, diags *diag.Diagnostics) {
+// requireSupported stops a typed node resource that is not ported on a GNS3
+// 3.x server, with the same error as the other types that are not ported
+// (gns3_nat and gns3_qemu: the 3.0.6 test server cannot create either, so
+// their v3 behaviour was not seen; docs/api-drift-v3.md, "Typed nodes").
+// GetVersion makes the client detect the server's generation first. It reports
+// whether the server is a 3.x one.
+func (r *typedNodeResource[M]) requireSupported(ctx context.Context, diags *diag.Diagnostics) (v3 bool) {
 	if _, err := r.client.GetVersion(ctx); err != nil {
 		diags.AddError("Cannot reach the GNS3 server", err.Error())
-		return
+		return false
 	}
-	if r.client.APIVersion() == "v3" {
+	if r.client.APIVersion() != "v3" {
+		return false
+	}
+	if !r.kind.v3 {
 		diags.AddError("Not supported on GNS3 3.x", gns3.NotOnV3("gns3_"+r.kind.resourceName).Error())
+	}
+	return true
+}
+
+// v3Props applies the type's 3.x rewrite to props.
+func (r *typedNodeResource[M]) v3Props(v3 bool, props map[string]json.RawMessage, diags *diag.Diagnostics) {
+	if v3 && r.kind.toV3 != nil && len(props) > 0 {
+		r.kind.toV3(props, diags)
 	}
 }
 
@@ -145,7 +166,7 @@ func (r *typedNodeResource[M]) Create(ctx context.Context, req resource.CreateRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	r.requireV2(ctx, &resp.Diagnostics)
+	v3 := r.requireSupported(ctx, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -155,6 +176,7 @@ func (r *typedNodeResource[M]) Create(ctx context.Context, req resource.CreateRe
 		computeID = *v
 	}
 	props := r.kind.createProps(&plan, &resp.Diagnostics)
+	r.v3Props(v3, props, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -177,7 +199,7 @@ func (r *typedNodeResource[M]) Read(ctx context.Context, req resource.ReadReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	r.requireV2(ctx, &resp.Diagnostics)
+	r.requireSupported(ctx, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -201,11 +223,12 @@ func (r *typedNodeResource[M]) Update(ctx context.Context, req resource.UpdateRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	r.requireV2(ctx, &resp.Diagnostics)
+	v3 := r.requireSupported(ctx, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	props := r.kind.updateProps(&plan, &state, &resp.Diagnostics)
+	r.v3Props(v3, props, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}

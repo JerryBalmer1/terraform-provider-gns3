@@ -1,0 +1,14 @@
+{
+  "_header": "recorded from GNS3 3.0.6 on 2026-12-15",
+  "_source": "the GNS3 3.x server's own OpenAPI document (GET /openapi.json, page /docs)",
+  "request": {
+    "method": "DELETE",
+    "path": "/v3/images/tf-probe-s.img"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Image 'tf-probe-s.img' matches multiple images. Please include the absolute path of the image"
+    }
+  }
+}

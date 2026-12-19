@@ -6,6 +6,7 @@ description: |-
   A QEMU virtual machine node. Use it to run a VM from a disk image on the GNS3 server, with the settings a lab author sets (CPU, RAM, network adapters, disk images, boot order) as attributes checked at plan time.
   gns3_node is the catch-all for everything else: any node type, a node made from a template, and any setting this resource does not model (for example custom_adapters, the *_md5sum fields and create_config_disk). A property that is not an attribute here cannot be reached from this resource; use gns3_node with node_type = "qemu" for it.
   Every attribute but name and project_id is optional, and a server default you leave unset is not drift: the attribute shows what the server chose. Set platform or qemu_path; the server cannot create the node without one. Every setting here is changed in place; ports and console are re-read after a change that can alter them. There is no startup_config: GNS3 2.2 config disks do not work on Windows computes (see gns3_node).
+  Not supported on GNS3 3.x. The 3.0.6 test container has no QEMU (a qemu node create is HTTP 409 QEMU binary 'qemu-system-None' cannot be found), so what a 3.x server accepts and returns for a qemu node was never seen and this resource fails there with an error that says so. Use gns3_node with node_type = "qemu". (docs/api-drift-v3.md, "Typed nodes".)
 ---
 
 # gns3_qemu (Resource)
@@ -15,6 +16,8 @@ A QEMU virtual machine node. Use it to run a VM from a disk image on the GNS3 se
 `gns3_node` is the catch-all for everything else: any node type, a node made from a template, and any setting this resource does not model (for example `custom_adapters`, the `*_md5sum` fields and `create_config_disk`). A property that is not an attribute here cannot be reached from this resource; use `gns3_node` with `node_type = "qemu"` for it.
 
 Every attribute but `name` and `project_id` is optional, and a server default you leave unset is not drift: the attribute shows what the server chose. Set `platform` or `qemu_path`; the server cannot create the node without one. Every setting here is changed in place; `ports` and `console` are re-read after a change that can alter them. There is no `startup_config`: GNS3 2.2 config disks do not work on Windows computes (see `gns3_node`).
+
+**Not supported on GNS3 3.x.** The 3.0.6 test container has no QEMU (a qemu node create is HTTP 409 `QEMU binary 'qemu-system-None' cannot be found`), so what a 3.x server accepts and returns for a qemu node was never seen and this resource fails there with an error that says so. Use `gns3_node` with `node_type = "qemu"`. (`docs/api-drift-v3.md`, "Typed nodes".)
 
 ## Example Usage
 

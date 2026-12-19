@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"crypto/md5"
 	"encoding/hex"
 	"fmt"
@@ -17,6 +18,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+
+	"github.com/JerryBalmer1/terraform-provider-gns3/pkg/gns3"
 )
 
 // wrapped matches literal text that Terraform may have wrapped across lines.
@@ -64,14 +67,33 @@ func imageTestCase(t *testing.T, env testEnv) resource.TestCase {
 	b := "terraform-provider-gns3 image B, a little longer " + name
 	srcA, srcB := writeTempImage(t, a), writeTempImage(t, b)
 	const addr = "gns3_image.test"
+	v3 := env.isV3(t)
+	// 2.2 reports the file name; 3.x the absolute path on the server.
+	pathCheck := resource.TestCheckResourceAttr(addr, "path", name)
+	if v3 {
+		pathCheck = resource.TestMatchResourceAttr(addr, "path", regexp.MustCompile(`^/.+/QEMU/`+regexp.QuoteMeta(name)+`$`))
+	}
 	return resource.TestCase{
 		ProtoV6ProviderFactories: protoV6Factories,
+		// 3.x deletes the image on destroy; 2.2 leaves it.
+		CheckDestroy: func(*terraform.State) error {
+			_, err := env.client.GetImage(context.Background(), name)
+			switch {
+			case !v3:
+				return nil
+			case err == nil:
+				return fmt.Errorf("image %s still exists after destroy", name)
+			case !gns3.IsNotFound(err):
+				return err
+			}
+			return nil
+		},
 		Steps: []resource.TestStep{
 			{
 				Config: env.providerBlock + imageConfig(name, srcA, ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(addr, "compute_id", "local"),
-					resource.TestCheckResourceAttr(addr, "path", name),
+					pathCheck,
 					resource.TestCheckResourceAttr(addr, "md5sum", md5Hex(a)),
 					resource.TestCheckResourceAttr(addr, "filesize", fmt.Sprint(len(a))),
 				),

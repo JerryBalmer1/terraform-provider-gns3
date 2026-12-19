@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -47,16 +49,18 @@ func (d *imageDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Looks up an emulator image already on a compute, by exact file name, through " +
 			"`GET /v2/computes/{compute_id}/{emulator}/images`. Fails when the compute does not list the file. " +
-			"Read-only: it never uploads or changes anything. Docker images are not covered; GNS3 pulls those itself.",
+			"Read-only: it never uploads or changes anything. On GNS3 3.x it reads `GET /v3/images/{filename}` instead. " +
+			"Docker images are not covered; GNS3 pulls those itself.",
 		Attributes: map[string]schema.Attribute{
 			"compute_id": schema.StringAttribute{
 				Optional: true, Computed: true,
-				MarkdownDescription: "Compute to look on, for example `local` or `vm`. Default `local`.",
+				MarkdownDescription: "Compute to look on, for example `local` or `vm`. Default `local`. A GNS3 3.x server ignores it: its image store belongs to the controller.",
 			},
 			"emulator": schema.StringAttribute{
 				Required: true,
 				MarkdownDescription: "Emulator whose images folder to search: one of `" + joinTicks(imageEmulators) + "`. " +
-					"`iou` exists only on Linux computes such as the GNS3 VM.",
+					"`iou` exists only on Linux computes such as the GNS3 VM. A GNS3 3.x server ignores it when it looks the file up, but the read " +
+					"fails if the type the server detected in the file is not this emulator's (`qemu`, `iou`, or `ios` for `dynamips`).",
 				Validators: []validator.String{stringvalidator.OneOf(imageEmulators...)},
 			},
 			"filename": schema.StringAttribute{
@@ -67,7 +71,7 @@ func (d *imageDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 			"path": schema.StringAttribute{
 				Computed: true,
 				MarkdownDescription: "Path the compute reports: relative to the emulator's images folder (`QEMU`, `IOU` or `IOS`) " +
-					"when the file is inside it, absolute otherwise.",
+					"when the file is inside it, absolute otherwise. A GNS3 3.x server always reports the absolute path on the server.",
 			},
 			"md5sum":   schema.StringAttribute{Computed: true, MarkdownDescription: "MD5 checksum the compute reports, lower-case hex."},
 			"filesize": schema.Int64Attribute{Computed: true, MarkdownDescription: "File size in bytes."},
@@ -90,6 +94,13 @@ func (d *imageDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 		computeID = *c
 	}
 	emulator, filename := m.Emulator.ValueString(), m.Filename.ValueString()
+	if isV3(ctx, d.client, &resp.Diagnostics) {
+		d.readV3(ctx, m, computeID, resp)
+		return
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	images, err := d.client.ListImages(ctx, computeID, emulator)
 	if err != nil {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error listing %s images on GNS3 compute %q", emulator, computeID), err.Error())
@@ -100,6 +111,58 @@ func (d *imageDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 		resp.Diagnostics.AddAttributeError(path.Root("filename"), "GNS3 image not found",
 			fmt.Sprintf("Compute %q lists no %s image named %q among its %d %s images (GET %s). %s",
 				computeID, emulator, filename, len(images), emulator, imagesEndpoint(computeID, emulator), listFilterHint(emulator)))
+		return
+	}
+	m.ComputeID = types.StringValue(computeID)
+	m.Path = types.StringValue(img.Path)
+	m.MD5Sum = types.StringValue(img.MD5Sum)
+	m.Filesize = types.Int64Value(img.Filesize)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+// readV3 reads the image with GET /v3/images/{filename}. compute_id is
+// reported as given and not sent: a 3.x server has one image store. The image is
+// found by its file name wherever it is; when the name exists in more than one
+// folder (the server answers 500 for a bare name then) the data source asks for
+// one of the paths to be unambiguous by failing and listing them.
+func (d *imageDataSource) readV3(ctx context.Context, m imageDataSourceModel, computeID string, resp *datasource.ReadResponse) {
+	emulator, filename := m.Emulator.ValueString(), m.Filename.ValueString()
+	img, err := d.client.GetImage(ctx, filename)
+	if err != nil {
+		var ae *gns3.APIError
+		switch {
+		case gns3.IsNotFound(err):
+			resp.Diagnostics.AddAttributeError(path.Root("filename"), "GNS3 image not found",
+				fmt.Sprintf("The GNS3 3.x server has no image named %q (GET /v3/images/%s): %s", filename, filename, err.Error()))
+			return
+		case errors.As(err, &ae) && (ae.StatusCode == 500 || ae.StatusCode == 400):
+			all, lerr := d.client.ListImages(ctx, computeID, emulator)
+			if lerr != nil {
+				resp.Diagnostics.AddError("Error listing GNS3 images", lerr.Error())
+				return
+			}
+			var paths []string
+			var found gns3.Image
+			for _, i := range all {
+				if i.Filename == filename {
+					paths = append(paths, i.Path)
+					found = i
+				}
+			}
+			if len(paths) != 1 {
+				resp.Diagnostics.AddAttributeError(path.Root("filename"), "GNS3 image name is not unique",
+					fmt.Sprintf("The GNS3 3.x server answered %v for %q, and its %s images named %q are: %s. Rename or delete all but one.",
+						ae.StatusCode, filename, emulator, filename, strings.Join(paths, ", ")))
+				return
+			}
+			img = &found
+		default:
+			resp.Diagnostics.AddError("Error reading GNS3 image", err.Error())
+			return
+		}
+	}
+	if err := checkImageType(*img, emulator); err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("emulator"), "GNS3 image is not of this emulator", err.Error())
 		return
 	}
 	m.ComputeID = types.StringValue(computeID)

@@ -144,6 +144,22 @@ func (a *autoClient) UploadImage(ctx context.Context, computeID, emulator, filen
 	return c.UploadImage(ctx, computeID, emulator, filename, content)
 }
 
+func (a *autoClient) GetImage(ctx context.Context, path string) (*Image, error) {
+	c, err := a.detect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.GetImage(ctx, path)
+}
+
+func (a *autoClient) DeleteImage(ctx context.Context, path string) error {
+	c, err := a.detect(ctx)
+	if err != nil {
+		return err
+	}
+	return c.DeleteImage(ctx, path)
+}
+
 func (a *autoClient) ListDockerImages(ctx context.Context, computeID string) ([]string, error) {
 	c, err := a.detect(ctx)
 	if err != nil {
