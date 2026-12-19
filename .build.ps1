@@ -746,8 +746,9 @@ function Invoke-Scenario {
         # -Dev the dev override replaces it, so the lock file says nothing about what runs.
         if (-not $Dev) {
             $lock = Get-Content -LiteralPath (Join-Path $Dir '.terraform.lock.hcl') -Raw
-            if ($lock -notmatch 'provider "registry\.terraform\.io/jerrybalmer1/gns3" \{\s+version\s+=\s+"0\.3\.0"') {
-                throw "init did not lock registry.terraform.io/jerrybalmer1/gns3 0.3.0. Lock file:`n$lock"
+            $want = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
+            if ($lock -notmatch ('provider "registry\.terraform\.io/jerrybalmer1/gns3" \{\s+version\s+=\s+"' + [regex]::Escape($want) + '"')) {
+                throw "init did not lock registry.terraform.io/jerrybalmer1/gns3 $want (the VERSION file). Lock file:`n$lock"
             }
         }
         $step = 'apply'
